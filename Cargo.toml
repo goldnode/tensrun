@@ -1,0 +1,61 @@
+[package]
+name = "tensrun"
+version = "0.1.0-dev"
+edition = "2024"
+rust-version = "1.99"
+description = "Run AI models on your own machine: chat in the terminal, answer scripts, or serve the OpenAI-compatible API."
+license = "MIT OR Apache-2.0"
+authors = ["Nick Reynolds (goldnode)"]
+repository = "https://github.com/goldnode/tensrun"
+readme = "README.md"
+keywords = ["llm", "cli", "gguf", "openai", "inference"]
+categories = ["command-line-utilities", "science"]
+
+[features]
+# NVIDIA GPU support is built in unless asked otherwise. It needs no CUDA toolkit to build, and the
+# program still runs on a machine without a GPU or without NVIDIA's driver: it then uses the CPU.
+#
+#   cargo build --release                         with GPU support
+#   cargo build --release --no-default-features   without: no GPU code is compiled at all
+default = ["cuda"]
+cuda = ["tenslib/cuda", "tensmem/cuda", "tensserve/cuda"]
+
+[dependencies]
+# Command-line parsing. The derive form keeps each option's help text next to its field.
+clap = { version = "4", features = ["derive"] }
+# Ctrl-C while the model is replying stops the reply instead of the program.
+ctrlc = "3"
+# Line editing and history at the chat prompt.
+rustyline = "17"
+# The logging facade tenslib reports through; tensrun's own logger (src/logging.rs) prints its messages.
+log = "0.4"
+# Saving and loading conversations as JSON (/save, /load).
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# The LLM library and the memory layer. tensmem's version must be the one tenslib names, or a clean build resolves
+# two copies.
+tenslib = { version = "0.1.0-dev" }
+tensmem = { version = "0.11.0" }
+# Finds models by name in the Hugging Face cache and other stores, and keeps tags on them (src/models.rs).
+tenstag = { version = "0.12.1" }
+# The OpenAI-compatible API: its types and client (`chat --api`, `run --api`, `--keep`), and the server behind
+# `tensrun serve`. tensserve names tenslib too: tensrun's must be the same version, or a clean build resolves two
+# copies.
+tensapi = { version = "0.7.2" }
+tensserve = { version = "0.1.0-dev" }
+
+# The downloads from the Hugging Face Hub (src/hub): HTTPS without OpenSSL or an async runtime, and the identity
+# checks of what arrives, SHA-256 for large files and git's SHA-1 blob id for small ones.
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+sha2 = "0.10"
+sha1 = "0.10"
+
+[lints.rust]
+missing_docs = "deny"
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+missing_safety_doc = "deny"
+missing_errors_doc = "warn"
+missing_panics_doc = "warn"
