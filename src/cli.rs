@@ -67,8 +67,9 @@ pub enum Command {
     /// the models they all match. -v also shows where tensrun looked.
     Models(ModelsArgs),
     /// Download a model from the Hugging Face Hub into its cache (shared with huggingface-cli and other tools):
-    /// `org/name` for a model directory or a default quantization (Q4_K_M, else Q8_0, else the first model file),
-    /// `org/name:Q8_0` for another. HF_TOKEN gives a token for gated models.
+    /// `org/name` for a model directory or a default quantization (Q4_K_M, else Q4_K, else Q8_0, else the first model file),
+    /// `org/name:Q8_0` for another. The Hub is always asked, so a copy here is brought up to date when the
+    /// repository has moved on. HF_TOKEN gives a token for gated models.
     Pull(PullArgs),
     /// List the devices (CPU, GPUs) tensrun can use, with their memory.
     Devices,
@@ -90,6 +91,17 @@ pub enum Command {
     /// Stop models kept loaded in the background: the only one, every one whose name holds -m's text, or every one
     /// with --all.
     Stop(StopArgs),
+    /// The prompts kept on disk between runs (--prompt-cache-disk) and the draft tables learnt from use
+    /// (--learn-drafts): `tensrun cache` says where and how much, `tensrun cache clear` removes them.
+    Cache(CacheArgs),
+}
+
+/// Options of `tensrun cache`.
+#[derive(Debug, Args)]
+pub struct CacheArgs {
+    /// `clear` removes every prompt kept; without it, where they are and how much they take.
+    #[arg(value_parser = ["clear"])]
+    pub action: Option<String>,
 }
 
 /// Options shared by every command that reads a model.
@@ -162,6 +174,22 @@ pub struct SessionArgs {
     #[arg(long, value_name = "N", default_value_t = tenslib::session::LOOKUP_TOKENS)]
     pub lookup: usize,
 
+    /// A draft table (a .tdt file) to propose from where prompt lookup has nothing to propose: the model's most
+    /// frequent next tokens after a few tokens, learnt from its own replies. Without this, the model file's own table
+    /// is used, else `<model name>.tdt` beside the file, else `draft-table.tdt` in its directory; `off` uses none. A
+    /// table made for another model is passed over. The reply is the same. Used in the fast mode only: in the exact mode
+    /// it gains too little.
+    #[arg(long, value_name = "FILE")]
+    pub draft_table: Option<String>,
+
+    /// Learn a draft table from this model's replies as you use it (off unless asked for): the model is quicker at
+    /// the phrasings it keeps coming back to in your own use. The table is kept in tensrun's cache directory
+    /// (`~/.cache/tensrun/draft-tables`, one file a model, at most about 40 MB each) and holds which token followed
+    /// which few tokens in the replies, and how often: a summary of what the model wrote, readable by you alone.
+    /// `tensrun cache clear` removes it. Proposes in the fast mode, as --draft-table does.
+    #[arg(long)]
+    pub learn_drafts: bool,
+
     /// Speculative decoding with the model's own MTP block, where its file keeps one (Qwen 3.5, 3.6 and Qwen4 files
     /// with "MTP" in their name): N proposed at a time (3 when N is not given).
     /// The reply is the same, token for token in the exact mode. A draft model (--draft) proposes instead; a file of
@@ -169,15 +197,24 @@ pub struct SessionArgs {
     #[arg(long, value_name = "N", num_args = 0..=1, default_missing_value = "3")]
     pub mtp: Option<usize>,
 
-    /// How the KV cache stores keys: f16 (the default), q8_0 (about half the memory) or q4_0 (about a quarter). A
-    /// quantised cache holds a longer context in the same GPU memory, at a small cost in
-    /// quality. Fast mode only, with the whole model on the GPU.
-    #[arg(long, value_name = "TYPE", default_value = "f16")]
-    pub cache_type_k: String,
+    /// How the KV cache stores keys: f16 (2 bytes a value), q8_0 (about half the memory) or q4_0 (about a quarter). A
+    /// quantised cache holds a longer context in the same GPU memory, and long conversations slow down less, at a
+    /// small cost in quality. Taken in the fast mode with the whole model on the GPU; elsewhere f16. Default: q8_0
+    /// where it can be taken (with neither option given), else f16.
+    #[arg(long, value_name = "TYPE")]
+    pub cache_type_k: Option<String>,
 
-    /// How the KV cache stores values: as --cache-type-k.
-    #[arg(long, value_name = "TYPE", default_value = "f16")]
-    pub cache_type_v: String,
+    /// How the KV cache stores values: as --cache-type-k. Given alone, the other is f16.
+    #[arg(long, value_name = "TYPE")]
+    pub cache_type_v: Option<String>,
+
+    /// The most disk, in GiB, for prompts kept between runs (every model's together): a prompt whose beginning
+    /// (1,000 tokens or more: an agent's instructions, a document) has been seen before is kept in tensrun's cache
+    /// directory (`$XDG_CACHE_HOME/tensrun/prompts`, else `~/.cache/tensrun/prompts`), written in the background, and
+    /// a later prompt that begins the same way starts from it instead of reading it again. The least recently used
+    /// go beyond the limit; `tensrun cache clear` removes them all. 0 keeps none.
+    #[arg(long, value_name = "GIB", default_value_t = 10.0)]
+    pub prompt_cache_disk: f64,
 
     /// CPU threads to compute with. Default: half the logical CPUs, rounded up, which on most machines is
     /// one per physical core; on Apple silicon, one per performance core.
@@ -298,7 +335,8 @@ pub struct ApiArgs {
     #[arg(long, value_name = "URL")]
     pub api: Option<String>,
 
-    /// The key the server asks for. Default: the TENSRUN_API_KEY environment variable, else OPENAI_API_KEY.
+    /// The key the server asks for. Default: the TENSRUN_API_KEY environment variable; for OpenAI's own API
+    /// (`https://api.openai.com`) OPENAI_API_KEY as well, which is never sent to another server.
     #[arg(long, value_name = "KEY", requires = "api")]
     pub api_key: Option<String>,
 
@@ -370,6 +408,9 @@ impl EncoderArgs {
         session.threads_batch = self.threads_batch;
         session.ctx = self.ctx;
         session.read = self.read.clone();
+        // Embeddings and scores read the whole cache as it is stored: F16, the vectors as the model gives them.
+        session.cache_type_k = Some("f16".into());
+        session.cache_type_v = Some("f16".into());
         session
     }
 }
@@ -382,7 +423,8 @@ pub struct ServerArgs {
     #[arg(long, value_name = "URL")]
     pub api: Option<String>,
 
-    /// The key the server asks for. Default: the TENSRUN_API_KEY environment variable, else OPENAI_API_KEY.
+    /// The key the server asks for. Default: the TENSRUN_API_KEY environment variable; for OpenAI's own API
+    /// (`https://api.openai.com`) OPENAI_API_KEY as well, which is never sent to another server.
     #[arg(long, value_name = "KEY", requires = "api")]
     pub api_key: Option<String>,
 }
@@ -552,6 +594,13 @@ pub struct ServeArgs {
     /// least recently used leave where it does not, or where there are this many already. 1 keeps one at a time.
     #[arg(long, value_name = "N", default_value_t = crate::serve::MAX_MODELS)]
     pub max_models: usize,
+
+    /// The most memory, in GiB of the computer's own (not the GPU's), each model keeps for conversations it has
+    /// moved on from (a prompt cache): a request that begins as an earlier conversation did (an agent's
+    /// instructions, a document asked about again) starts from that conversation instead of reading it all again.
+    /// 0 keeps none.
+    #[arg(long, value_name = "GIB", default_value_t = 4.0)]
+    pub prompt_cache: f64,
 
     /// How embeddings are pooled, in place of the model file's own: mean, cls or last.
     #[arg(long, value_name = "MODE", value_parser = ["mean", "cls", "last"])]

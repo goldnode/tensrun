@@ -38,9 +38,29 @@ pub struct Opener {
     template_replaced: bool,
     /// The kinds of model a name may mean ([`models::Kind`]): the command's.
     kinds: &'static [models::Kind],
+    /// Whether each model learns a draft table from its replies (`--learn-drafts`), kept in [`learnt_tables_dir`].
+    learn: bool,
 }
 
 impl Opener {
+    /// These settings for a model that makes vectors (embeddings, scores): with the default cache (not asked for),
+    /// F16, so that its vectors are the model's own; a cache asked for is kept.
+    pub fn for_vectors(&self) -> Opener {
+        let mut options = self.options.clone();
+        if options.cache_types_preferred {
+            options.cache_types = Default::default();
+        }
+        Opener {
+            options,
+            threads: self.threads,
+            download: self.download,
+            draft: self.draft.clone(),
+            template_replaced: self.template_replaced,
+            kinds: self.kinds,
+            learn: self.learn,
+        }
+    }
+
     /// The settings `args` ask for. The draft model's name is resolved now (and downloaded, with --download).
     ///
     /// # Errors
@@ -145,10 +165,27 @@ impl Opener {
             // A draft model or the MTP block proposes where there is one; prompt lookup is then not asked for.
             lookup: (args.lookup > 0 && args.draft.is_none() && args.mtp.is_none()).then_some(args.lookup),
             mtp: args.mtp,
-            cache_types: (
-                tenslib::model::kv_cache::CacheType::from_name(&args.cache_type_k).map_err(|e| e.to_string())?,
-                tenslib::model::kv_cache::CacheType::from_name(&args.cache_type_v).map_err(|e| e.to_string())?,
-            ),
+            cache_types: cache_types(args)?,
+            // DECISION (the owner, 2026-12-09): Q8_0 keys and values by default, quietly F16 where a quantised cache
+            // cannot be taken; given types are asked for as given, with tenslib's warnings. On Llama-3.1-8B the Q8_0
+            // cache moves the next-token distribution by a KL divergence of 0.0005 at 16k tokens, holds twice the
+            // context, and generates faster from about 4,000 tokens (50.7 against 42.1 tokens a second at 32,000) and
+            // 2% slower at 1,000.
+            cache_types_preferred: args.cache_type_k.is_none() && args.cache_type_v.is_none(),
+            grammar_drafts: true,
+            draft_tables: args.draft_table.as_deref() != Some("off"),
+            draft_table: args.draft_table.as_deref().filter(|t| *t != "off").map(std::path::PathBuf::from),
+            prompt_cache_bytes: 0,
+            prompt_cache_dir: (args.prompt_cache_disk > 0.0).then(prompt_cache_dir),
+            // Set for each model as it is opened (`model_identity`).
+            prompt_cache_identity: String::new(),
+            // Set for each model as it is opened (`learnt_table_path`).
+            learn_drafts: None,
+            prompt_cache_disk_bytes: if args.prompt_cache_disk.is_finite() && args.prompt_cache_disk > 0.0 {
+                (args.prompt_cache_disk * f64::from(1u32 << 30)) as u64
+            } else {
+                0
+            },
             progress: None,
         };
         Ok(Opener {
@@ -158,12 +195,20 @@ impl Opener {
             draft: args.draft.clone(),
             template_replaced: args.chat_template.is_some(),
             kinds: models::CHAT_KINDS,
+            learn: args.learn_drafts,
         })
     }
 
     /// A name then means a model of `kinds` alone (by default a language model: [`models::CHAT_KINDS`]).
     pub fn for_kinds(mut self, kinds: &'static [models::Kind]) -> Self {
         self.kinds = kinds;
+        self
+    }
+
+    /// These settings with a prompt cache of `bytes` bytes of CPU memory (tenslib's
+    /// `SessionOptions::prompt_cache_bytes`): for a server, which may go back and forth between conversations.
+    pub fn with_prompt_cache(mut self, bytes: usize) -> Self {
+        self.options.prompt_cache_bytes = bytes;
         self
     }
 
@@ -270,7 +315,12 @@ impl Opener {
                 }
             })
         });
-        let opened = Session::open(&model, SessionOptions { parts, progress, ..self.options.clone() });
+        let prompt_cache_identity = model_identity(&model, &parts);
+        let learn_drafts = self.learn.then(|| learnt_table_path(&model));
+        let opened = Session::open(
+            &model,
+            SessionOptions { parts, progress, prompt_cache_identity, learn_drafts, ..self.options.clone() },
+        );
         if let Some(display) = &display {
             display.finish(opened.is_ok());
         }
@@ -292,6 +342,123 @@ impl Opener {
         };
         Ok((session, about))
     }
+}
+
+/// The directory of the prompts kept on disk (`--prompt-cache-disk`): `$XDG_CACHE_HOME/tensrun/prompts`, else
+/// `~/.cache/tensrun/prompts`.
+pub fn prompt_cache_dir() -> std::path::PathBuf {
+    cache_home().join("tensrun").join("prompts")
+}
+
+/// `$XDG_CACHE_HOME`, else `~/.cache`.
+fn cache_home() -> std::path::PathBuf {
+    std::env::var_os("XDG_CACHE_HOME").filter(|d| !d.is_empty()).map(std::path::PathBuf::from).unwrap_or_else(|| {
+        std::env::var_os("HOME").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir).join(".cache")
+    })
+}
+
+/// The directory of the draft tables learnt from use (`--learn-drafts`): `$XDG_CACHE_HOME/tensrun/draft-tables`, else
+/// `~/.cache/tensrun/draft-tables`.
+pub fn learnt_tables_dir() -> std::path::PathBuf {
+    cache_home().join("tensrun").join("draft-tables")
+}
+
+/// The learnt draft table of a model: its file or directory name, and a hash of its full path so that two models of
+/// one name in different places keep their own (`<name>-<hash>.tdt`).
+fn learnt_table_path(model: &std::path::Path) -> std::path::PathBuf {
+    let full = std::fs::canonicalize(model).unwrap_or_else(|_| model.to_path_buf());
+    let name = full.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "model".into());
+    // FNV-1a: the same in every run and on every machine.
+    let hash = full
+        .to_string_lossy()
+        .bytes()
+        .fold(0xCBF2_9CE4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01B3));
+    learnt_tables_dir().join(format!("{name}-{:08x}.tdt", hash as u32))
+}
+
+/// What the prompts kept on disk are kept for: the model's files (their full paths, sizes and times of
+/// modification, so that a file changed or replaced is another model) and this tensrun's version. tenslib adds how
+/// the model runs.
+fn model_identity(model: &std::path::Path, parts: &[std::path::PathBuf]) -> String {
+    let mut out = format!("tensrun {}", env!("CARGO_PKG_VERSION"));
+    for path in std::iter::once(model).chain(parts.iter().map(std::path::PathBuf::as_path)) {
+        let full = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+        let meta = std::fs::metadata(&full).ok();
+        let size = meta.as_ref().map_or(0, std::fs::Metadata::len);
+        let time = meta
+            .and_then(|m| m.modified().ok())
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map_or(0, |d| d.as_nanos());
+        out.push_str(&format!(" | {} {size} {time}", full.display()));
+    }
+    out
+}
+
+/// `tensrun cache`: where the prompts kept on disk and the draft tables learnt from use are and how much they take,
+/// or with `clear` removes them.
+///
+/// # Errors
+///
+/// A message when they cannot be removed.
+pub fn cache_command(action: Option<&str>) -> Result<String, String> {
+    // The files under `dir` (one level of subdirectories down too) whose extension is `ext`: their number and bytes.
+    fn files(dir: &std::path::Path, ext: &str) -> (usize, u64) {
+        let mut found = (0, 0);
+        for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                let (n, b) = files(&path, ext);
+                found = (found.0 + n, found.1 + b);
+            } else if path.extension().is_some_and(|e| e == ext) {
+                found = (found.0 + 1, found.1 + entry.metadata().map_or(0, |m| m.len()));
+            }
+        }
+        found
+    }
+    let gib = |b: u64| b as f64 / f64::from(1u32 << 30);
+    let mb = |b: u64| b as f64 / 1e6;
+    let (prompts, tables) = (prompt_cache_dir(), learnt_tables_dir());
+    let (np, bp) = files(&prompts, "kv");
+    let (nt, bt) = files(&tables, "tdt");
+    match action {
+        Some("clear") => {
+            for dir in [&prompts, &tables] {
+                if dir.exists() {
+                    std::fs::remove_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+                }
+            }
+            Ok(format!(
+                "removed {np} kept prompt(s), {:.1} GiB, from {}\nremoved {nt} learnt draft table(s), {:.1} MB, from {}\n",
+                gib(bp),
+                prompts.display(),
+                mb(bt),
+                tables.display()
+            ))
+        }
+        _ => Ok(format!(
+            "{np} kept prompt(s), {:.1} GiB, in {}\n{nt} learnt draft table(s), {:.1} MB, in {}\n",
+            gib(bp),
+            prompts.display(),
+            mb(bt),
+            tables.display()
+        )),
+    }
+}
+
+/// The KV cache's types: as given, f16 for one not given; with neither given, Q8_0 for both (a preference: see
+/// `cache_types_preferred` where the options are made).
+fn cache_types(
+    args: &SessionArgs,
+) -> Result<(tenslib::model::kv_cache::CacheType, tenslib::model::kv_cache::CacheType), String> {
+    use tenslib::model::kv_cache::CacheType;
+    let one = |given: &Option<String>| match given {
+        Some(name) => CacheType::from_name(name).map_err(|e| e.to_string()),
+        None => Ok(CacheType::F16),
+    };
+    if args.cache_type_k.is_none() && args.cache_type_v.is_none() {
+        return Ok((CacheType::Q8_0, CacheType::Q8_0));
+    }
+    Ok((one(&args.cache_type_k)?, one(&args.cache_type_v)?))
 }
 
 /// One line saying what a session's model is and where it runs.

@@ -139,8 +139,18 @@ fn session_flags(args: &SessionArgs) -> Vec<String> {
     }
     add("--lookup", Some(args.lookup.to_string()));
     add("--mtp", args.mtp.map(|n| n.to_string()));
-    add("--cache-type-k", Some(args.cache_type_k.clone()));
-    add("--cache-type-v", Some(args.cache_type_v.clone()));
+    add("--cache-type-k", args.cache_type_k.clone());
+    add("--cache-type-v", args.cache_type_v.clone());
+    // A full path: the server started in the background may run elsewhere.
+    add(
+        "--draft-table",
+        args.draft_table.clone().map(|t| match std::fs::canonicalize(&t) {
+            Ok(full) if t != "off" => full.display().to_string(),
+            _ => t,
+        }),
+    );
+    // Passed where it is not the default, so that a server started without it is the same server.
+    add("--prompt-cache-disk", (args.prompt_cache_disk != 10.0).then(|| args.prompt_cache_disk.to_string()));
     add("--threads", args.threads.map(|t| t.to_string()));
     add("--threads-batch", args.threads_batch.map(|t| t.to_string()));
     add("--ctx", args.ctx.map(|c| c.to_string()));
@@ -151,6 +161,9 @@ fn session_flags(args: &SessionArgs) -> Vec<String> {
     add("--dynatemp-range", args.dynatemp_range.map(|v| v.to_string()));
     if args.read.lenient {
         flags.push("--lenient".to_string());
+    }
+    if args.learn_drafts {
+        flags.push("--learn-drafts".to_string());
     }
     if args.download && args.draft.is_some() {
         flags.push("--download".to_string());
@@ -541,10 +554,7 @@ mod tests {
                 "3.5",
                 "--lookup",
                 &tenslib::session::LOOKUP_TOKENS.to_string(),
-                "--cache-type-k",
-                "f16",
-                "--cache-type-v",
-                "f16",
+                // The cache types are passed only where given: the server then takes the same default.
                 "--threads",
                 "4",
                 "--ctx",

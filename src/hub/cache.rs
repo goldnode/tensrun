@@ -67,13 +67,20 @@ pub fn caches(env: &Environment) -> Vec<PathBuf> {
 
 /// Where the model `hub` names is: here, or a plan to fetch it (see the module's comment).
 ///
-/// Online, the choice is made over the Hub's listing, and a file is not preferred only because it is cached, so that
-/// a name means the same file on every machine; the cache alone decides only offline or when the listing fails.
+/// With `cached_first`, a copy already in a cache ([`cached`]) is used without asking the Hub, so that a model on
+/// this machine opens at once and without a network; the Hub is asked only when nothing suitable is cached. Without
+/// it (`tensrun pull`), the choice is made over the Hub's listing, so that a newer commit of the repository is
+/// fetched and a name means the same file on every machine; the cache then decides only offline or when the listing
+/// fails.
 ///
 /// # Errors
 ///
 /// The Hub's error when it cannot be asked and nothing suitable is cached.
-pub fn locate(hub: &HubRef, env: &Environment) -> Result<Located> {
+pub fn locate(hub: &HubRef, env: &Environment, cached_first: bool) -> Result<Located> {
+    if cached_first && let Some(path) = cached(hub, env) {
+        log::info!("{hub}: on this machine, {}", path.display());
+        return Ok(Located::Here(path));
+    }
     let plan = match Hub::new(env).plan(hub) {
         Ok(plan) => plan,
         Err(error) => {
@@ -98,8 +105,9 @@ pub fn locate(hub: &HubRef, env: &Environment) -> Result<Located> {
 
 /// The cached model `hub` names, without asking the Hub, in the first cache that has it.
 ///
-/// With no revision, the snapshot of refs/main (as huggingface_hub takes it), else of the first other ref by name.
-/// Offline, a revision of 40 hex digits is a commit, anything else is looked up in refs/. In that snapshot: the file
+/// With no revision, the snapshot of refs/main (as huggingface_hub takes it), else of the first other ref by name: a
+/// file directly in refs/ (not refs/pr/1) whose first line is a commit, 40 hex digits ([`ref_commit`]). Offline, a
+/// revision of 40 hex digits is a commit, anything else is looked up in refs/. In that snapshot: the file
 /// `hub` names, else the GGUF file its tag picks, else, with no tag and no GGUF file, the snapshot as a model
 /// directory (config.json and its weights).
 // UPSTREAM llama.cpp a9d9b7e28652 common/hf-cache.cpp get_cached_ref: with no refs/main, the first other ref, in the
@@ -114,14 +122,18 @@ fn cached_in(hub: &HubRef, cache: &Path) -> Option<PathBuf> {
         Some(r) if r.len() == 40 && r.bytes().all(|b| b.is_ascii_hexdigit()) => r.to_ascii_lowercase(),
         // A name that would lead outside refs/ (`/etc/x`, `../x`) is no ref of the repository's.
         Some(r) if !super::name::plain_ref(r) => return None,
-        Some(r) => std::fs::read_to_string(repo.join("refs").join(r)).ok()?,
-        None => match std::fs::read_to_string(repo.join("refs").join("main")) {
-            Ok(commit) => commit,
-            Err(_) => {
-                let mut refs = Vec::new();
-                list(&repo.join("refs"), &repo.join("refs"), &mut refs);
+        Some(r) => ref_commit(&repo.join("refs").join(r))?,
+        None => match ref_commit(&repo.join("refs").join("main")) {
+            Some(commit) => commit,
+            None => {
+                // The other files directly in refs/, by name.
+                let mut refs: Vec<PathBuf> = std::fs::read_dir(repo.join("refs"))
+                    .ok()?
+                    .filter_map(|e| e.ok().map(|e| e.path()))
+                    .filter(|p| p.is_file() && p.file_name().is_some_and(|n| n != "main"))
+                    .collect();
                 refs.sort();
-                std::fs::read_to_string(repo.join("refs").join(refs.first()?)).ok()?
+                refs.iter().find_map(|r| ref_commit(r))?
             }
         },
     };
@@ -139,11 +151,44 @@ fn cached_in(hub: &HubRef, cache: &Path) -> Option<PathBuf> {
         return (1..=name.count).all(|i| snapshot.join(name.part(i)).is_file()).then_some(path);
     }
     let weights = files.iter().any(|f| !f.contains('/') && (f.ends_with(".safetensors") || f.ends_with(".bin")));
-    (hub.tag.is_none() && files.iter().any(|f| f == "config.json") && weights).then_some(snapshot)
+    (hub.tag.is_none() && files.iter().any(|f| f == "config.json") && weights && every_shard(&snapshot, &files))
+        .then_some(snapshot)
+}
+
+/// Whether a model directory has every weight file its index names (`model.safetensors.index.json`, or
+/// `pytorch_model.bin.index.json`): a download cut short leaves some out, and such a directory is not a model yet.
+/// A directory without an index has its weights in one file.
+fn every_shard(snapshot: &Path, files: &[String]) -> bool {
+    ["model.safetensors.index.json", "pytorch_model.bin.index.json"]
+        .iter()
+        .filter(|i| files.iter().any(|f| f == *i))
+        .all(|index| {
+            let Ok(text) = std::fs::read_to_string(snapshot.join(index)) else { return false };
+            let Ok(json) = serde_json::from_str::<serde_json::Value>(&text) else { return false };
+            json.get("weight_map").and_then(serde_json::Value::as_object).is_some_and(|map| {
+                map.values()
+                    .filter_map(serde_json::Value::as_str)
+                    .all(|file| super::name::plain_ref(file) && snapshot.join(file).is_file())
+            })
+        })
 }
 
 /// The files under `dir`, relative to `root` with `/` between parts, leaving out the partial and side files that
 /// downloads leave in a cache (`.incomplete`, `.downloadInProgress`, `.etag`, `.lock`).
+/// The commit a ref file names: its first line, when that is 40 hex digits; `None` for a missing file or another line
+/// (an empty file, a name), which llama.cpp passes over with a warning.
+// UPSTREAM llama.cpp a9d9b7e28652 common/hf-cache.cpp get_cached_ref, is_valid_commit
+fn ref_commit(file: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(file).ok()?;
+    let line = text.lines().next()?.trim();
+    if line.len() == 40 && line.bytes().all(|b| b.is_ascii_hexdigit()) {
+        Some(line.to_ascii_lowercase())
+    } else {
+        log::warn!("{}: not a commit, passed over", file.display());
+        None
+    }
+}
+
 fn list(root: &Path, dir: &Path, out: &mut Vec<String>) {
     let Ok(read) = std::fs::read_dir(dir) else { return };
     for e in read.filter_map(|e| e.ok()) {
@@ -186,6 +231,53 @@ mod tests {
         assert_eq!(at(&outside.to_string_lossy()), None);
         assert_eq!(at("../../outside"), None);
         assert_eq!(at("pr/../../../outside"), None);
+        let _ = std::fs::remove_dir_all(&cache);
+    }
+
+    /// A model directory whose index names a weight file that is not there (a download cut short) is not taken
+    /// from the cache; with every file there it is.
+    /// With no refs/main, the first other ref directly in refs/ that names a commit: not one in a subfolder, not an empty
+    /// one; only the first line counts.
+    #[test]
+    fn refs_are_read_as_llama_cpp_reads_them() {
+        let cache = std::env::temp_dir().join(format!("tensrun-refs-only-{}", std::process::id()));
+        let (a, b) = ("0123456789abcdef0123456789abcdef01234567", "fedcba9876543210fedcba9876543210fedcba98");
+        let repo = cache.join("models--o--r");
+        for c in [a, b] {
+            std::fs::create_dir_all(repo.join("snapshots").join(c)).unwrap();
+            std::fs::write(repo.join("snapshots").join(c).join("m-Q8_0.gguf"), b"x").unwrap();
+        }
+        std::fs::create_dir_all(repo.join("refs/pr")).unwrap();
+        std::fs::write(repo.join("refs/pr/1"), a).unwrap();
+        std::fs::write(repo.join("refs/a-empty"), "").unwrap();
+        std::fs::write(repo.join("refs/b-release"), format!("{b}\nmore")).unwrap();
+        let hub = HubRef { repo: "o/r".into(), tag: None, revision: None, file: None };
+        assert_eq!(cached_in(&hub, &cache), Some(repo.join("snapshots").join(b).join("m-Q8_0.gguf")));
+        std::fs::write(repo.join("refs/main"), "not a commit").unwrap();
+        assert_eq!(cached_in(&hub, &cache), Some(repo.join("snapshots").join(b).join("m-Q8_0.gguf")));
+        std::fs::write(repo.join("refs/main"), a).unwrap();
+        assert_eq!(cached_in(&hub, &cache), Some(repo.join("snapshots").join(a).join("m-Q8_0.gguf")));
+        let _ = std::fs::remove_dir_all(&cache);
+    }
+
+    #[test]
+    fn a_model_directory_is_taken_only_whole() {
+        let cache = std::env::temp_dir().join(format!("tensrun-shards-{}", std::process::id()));
+        let commit = "89abcdef0123456789abcdef0123456789abcdef";
+        let repo = cache.join("models--o--d");
+        let snapshot = repo.join("snapshots").join(commit);
+        std::fs::create_dir_all(repo.join("refs")).unwrap();
+        std::fs::create_dir_all(&snapshot).unwrap();
+        std::fs::write(repo.join("refs/main"), commit).unwrap();
+        std::fs::write(snapshot.join("config.json"), "{}").unwrap();
+        let index =
+            r#"{"weight_map": {"a": "model-00001-of-00002.safetensors", "b": "model-00002-of-00002.safetensors"}}"#;
+        std::fs::write(snapshot.join("model.safetensors.index.json"), index).unwrap();
+        std::fs::write(snapshot.join("model-00001-of-00002.safetensors"), b"x").unwrap();
+        let hub = HubRef { repo: "o/d".into(), tag: None, revision: None, file: None };
+        assert_eq!(cached_in(&hub, &cache), None);
+        std::fs::write(snapshot.join("model-00002-of-00002.safetensors"), b"x").unwrap();
+        assert_eq!(cached_in(&hub, &cache), Some(snapshot));
         let _ = std::fs::remove_dir_all(&cache);
     }
 }

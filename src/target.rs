@@ -54,16 +54,31 @@ pub struct Outcome {
 }
 
 /// The client for the server at `url`, with its key: `api_key` (`--api-key`), else TENSRUN_API_KEY, else
-/// OPENAI_API_KEY.
+/// OPENAI_API_KEY when the server is OpenAI's own (`https://api.openai.com`). That key is OpenAI's, so it goes to
+/// OpenAI alone, never to another server, which could keep it.
 pub fn client(url: &str, api_key: Option<&str>) -> Client {
-    let from_env = || {
-        ["TENSRUN_API_KEY", "OPENAI_API_KEY"].iter().find_map(|name| std::env::var(name).ok().filter(|k| !k.is_empty()))
-    };
+    let env = |name: &str| std::env::var(name).ok().filter(|k| !k.is_empty());
+    let from_env = || env("TENSRUN_API_KEY").or_else(|| if is_openai(url) { env("OPENAI_API_KEY") } else { None });
     let client = Client::new(url);
     match api_key.map(str::to_string).or_else(from_env) {
         Some(key) => client.api_key(&key),
         None => client,
     }
+}
+
+/// Whether `url` is OpenAI's own API: https, and the host `api.openai.com` (any case; a port of 443 or none).
+fn is_openai(url: &str) -> bool {
+    let Some(rest) = url.get(..8).filter(|scheme| scheme.eq_ignore_ascii_case("https://")).map(|_| &url[8..]) else {
+        return false;
+    };
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    // A user name in the address (`user@host`) would make the host what follows the `@`: such an address is not
+    // OpenAI's.
+    if authority.contains('@') {
+        return false;
+    }
+    let host = authority.strip_suffix(":443").unwrap_or(authority);
+    host.eq_ignore_ascii_case("api.openai.com")
 }
 
 /// The sampling options given on the command line, as a request's fields. Options left out are left out: the
@@ -176,6 +191,35 @@ impl Target {
                 }
                 Ok(outcome)
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_openai;
+
+    #[test]
+    fn openais_key_goes_to_openai_alone() {
+        for url in [
+            "https://api.openai.com/v1",
+            "https://API.OpenAI.com/v1/",
+            "https://api.openai.com:443/v1",
+            "https://api.openai.com",
+        ] {
+            assert!(is_openai(url), "{url}");
+        }
+        for url in [
+            "http://api.openai.com/v1",
+            "https://api.openai.com.example.net/v1",
+            "https://example.net/api.openai.com/v1",
+            "https://api.openai.com@example.net/v1",
+            "https://api.openai.com:8443/v1",
+            "http://127.0.0.1:8080/v1",
+            "unix:/tmp/socket",
+            "https:/",
+        ] {
+            assert!(!is_openai(url), "{url}");
         }
     }
 }

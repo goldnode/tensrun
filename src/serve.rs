@@ -578,6 +578,15 @@ impl Gate {
             let loading = Arc::clone(&self.loading);
             Arc::new(move |p| unpoisoned(loading.lock()).step(p))
         };
+        // A model made for embeddings or scores keeps the F16 cache unless one was asked for: its vectors as the
+        // model gives them.
+        let vectors;
+        let opener = if matches!(target.kind, Some(Kind::Embedding | Kind::Reranker)) {
+            vectors = opener.for_vectors();
+            &vectors
+        } else {
+            opener
+        };
         let (mut session, about) =
             opener.open_telling(&target.id, Some(target.resolved.clone()), self.show, Some(tell))?;
         self.pooling.into_iter().for_each(|p| session.set_pooling(p));
@@ -707,11 +716,19 @@ pub fn serve(args: &ServeArgs) -> Result<(), String> {
         );
     }
     let show = !logging::quiet();
-    let opener = open::Opener::new(&args.session)?.for_kinds(models::SERVE_KINDS);
+    // DECISION: a prompt cache of 4 GiB of the computer's memory a model by default: ten conversations of 10,000
+    // tokens of an 8B model with the Q8_0 cache (0.7 GB each), without taking much of a machine of 16 to 64 GB.
+    // Llama-3.1-8B, two conversations of 2,800-token instructions in turn: their prompts 29 times faster from the
+    // second round (fast mode; 61 in the exact mode, the same replies there).
+    if !(args.prompt_cache.is_finite() && args.prompt_cache >= 0.0) {
+        return Err(format!("--prompt-cache {}: a size in GiB, 0 or more", args.prompt_cache));
+    }
+    let cache_bytes = (args.prompt_cache * f64::from(1u32 << 30)) as usize;
+    let opener = open::Opener::new(&args.session)?.for_kinds(models::SERVE_KINDS).with_prompt_cache(cache_bytes);
     // Any other model is opened with the command line's settings but the -m model's own files.
     let mut others = args.session.clone();
     (others.draft, others.mmproj, others.chat_template, others.mtp) = (None, None, None, None);
-    let plain = open::Opener::new(&others)?.for_kinds(models::SERVE_KINDS);
+    let plain = open::Opener::new(&others)?.for_kinds(models::SERVE_KINDS).with_prompt_cache(cache_bytes);
     // The -m model, named as tenstag lists it where it does (so that a client's choice from GET /v1/models is it).
     let default = match args.session.model.as_deref() {
         Some(name) => {

@@ -96,9 +96,9 @@ pub fn has_tag(path: &str, tag: &str) -> bool {
     })
 }
 
-/// The tags tried when none is given, in order.
-// llama.cpp at a9d9b7e28652 (find_best_model) tries Q4_K between the two, which these do not.
-pub const DEFAULT_TAGS: [&str; 2] = ["Q4_K_M", "Q8_0"];
+/// The tags tried when none is given, in order ([`has_tag`] keeps Q4_K from matching a Q4_K_M name).
+// UPSTREAM llama.cpp a9d9b7e28652 common/download.cpp find_best_model
+pub const DEFAULT_TAGS: [&str; 3] = ["Q4_K_M", "Q4_K", "Q8_0"];
 
 /// The model file `tag` picks among `paths` (a repository's file list, in the order the Hub's tree listing gives
 /// it): the first GGUF model file, in the list's order, that carries the tag ([`has_tag`]) and is the first part of
@@ -157,5 +157,8 @@ mod tests {
         assert_eq!(best_model(it.clone(), None), Some("split/m-Q4_K_M-00001-of-00002.gguf"));
         assert_eq!(best_model(it.clone(), Some("Q2_K")), None);
         assert_eq!(best_model(["a-IQ2_XS.gguf"].iter().copied(), None), Some("a-IQ2_XS.gguf"));
+        // Q4_K before Q8_0, and not taken for a Q4_K_M name.
+        assert_eq!(best_model(["a-Q8_0.gguf", "a-Q4_K.gguf"].iter().copied(), None), Some("a-Q4_K.gguf"));
+        assert_eq!(best_model(["a-Q8_0.gguf", "a-Q4_K_S.gguf"].iter().copied(), None), Some("a-Q8_0.gguf"));
     }
 }

@@ -510,7 +510,7 @@ impl Hub {
 // The files llama.cpp's converter reads (UPSTREAM llama.cpp a9d9b7e28652 convert_hf_to_gguf.py).
 // DECISION: the sentence-transformers modules are taken as every `<digits>_<Name>/` directory's config.json and
 // safetensors files, rather than by the module classes that read them, which would need modules.json first.
-const DIRECTORY_FILES: [&str; 19] = [
+const DIRECTORY_FILES: [&str; 20] = [
     "config.json",
     "generation_config.json",
     "README.md",
@@ -530,12 +530,16 @@ const DIRECTORY_FILES: [&str; 19] = [
     "spiece.model",
     "tokenizer.jsonl",
     "rwkv_vocab_v20230424.txt",
+    // A draft table for the directory (tenslib's draft_table): optional, used where it fits the vocabulary.
+    "draft-table.tdt",
 ];
 
 /// The files to fetch for `hub` among a repository's `files`, and the model file (empty for a directory).
 ///
-/// A repository with GGUF files (or a tag) gives the file the tag picks, every part of it; otherwise a model
-/// directory gives the top-level files [`DIRECTORY_FILES`] names and its safetensors weights. A [`HubRef`] naming
+/// A repository with GGUF files (or a tag) gives the file the tag picks, every part of it, and a draft table beside it
+/// where the repository has one (`<name>.tdt` for the file, else `draft-table.tdt` in its folder: the first of
+/// `tenslib::draft_table::file_names`); otherwise a model directory gives the top-level files [`DIRECTORY_FILES`]
+/// names (`draft-table.tdt` among them) and its safetensors weights. A [`HubRef`] naming
 /// one file gives that file alone (it lands in the same snapshot folder).
 fn choose(files: &[String], hub: &HubRef) -> Result<(Vec<String>, String)> {
     if let Some(file) = &hub.file {
@@ -558,7 +562,10 @@ fn choose(files: &[String], hub: &HubRef) -> Result<(Vec<String>, String)> {
         if let Some(missing) = parts.iter().find(|p| !files.contains(p)) {
             return Err(Error::Hub(format!("{hub}: the split model lacks its part {missing}")));
         }
-        return Ok((parts, model.to_string()));
+        let (folder, name) = model.rsplit_once('/').map_or(("", model), |(d, n)| (d, n));
+        let in_folder = |n: &String| if folder.is_empty() { n.clone() } else { format!("{folder}/{n}") };
+        let table = tenslib::draft_table::file_names(name).iter().map(in_folder).find(|t| files.contains(t));
+        return Ok((parts.into_iter().chain(table).collect(), model.to_string()));
     }
     let digits = |n: &str| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit());
     let module = |dir: &str| dir.split_once('_').is_some_and(|(n, name)| digits(n) && !name.is_empty());
@@ -724,6 +731,16 @@ mod tests {
         assert_eq!(choose(&files, &r("o/m")).unwrap(), (files[2..].to_vec(), files[2].clone()));
         assert_eq!(choose(&files, &r("o/m:q8_0")).unwrap(), (vec![files[1].clone()], files[1].clone()));
         assert!(choose(&files[..3], &r("o/m")).is_err());
+        // A draft table beside the file: its own first, else the folder's; never another file's.
+        let with =
+            |extra: &[&str]| files.iter().cloned().chain(extra.iter().map(|s| s.to_string())).collect::<Vec<_>>();
+        let tables = with(&["m-Q8_0.tdt", "draft-table.tdt", "big/draft-table.tdt", "big/m-Q4_K_M.tdt"]);
+        assert_eq!(choose(&tables, &r("o/m:q8_0")).unwrap().0, ["m-Q8_0.gguf", "m-Q8_0.tdt"]);
+        assert_eq!(choose(&tables, &r("o/m")).unwrap().0.last().unwrap(), "big/m-Q4_K_M.tdt");
+        let shared = with(&["draft-table.tdt", "big/draft-table.tdt"]);
+        assert_eq!(choose(&shared, &r("o/m:q8_0")).unwrap().0, ["m-Q8_0.gguf", "draft-table.tdt"]);
+        assert_eq!(choose(&shared, &r("o/m")).unwrap().0.last().unwrap(), "big/draft-table.tdt");
+        assert_eq!(choose(&with(&["other-Q8_0.tdt"]), &r("o/m:q8_0")).unwrap().0, ["m-Q8_0.gguf"]);
         assert_eq!(choose(&files, &r("o/m:README.md")).unwrap(), (vec![files[0].clone()], files[0].clone()));
         assert!(choose(&files, &r("o/m:missing.safetensors")).is_err());
         // The files a model directory is read from, and nothing else (no training logs, no other weight formats).
@@ -740,10 +757,12 @@ mod tests {
             "pytorch_model.bin",
             "trainer_state.json",
             "1_Pooling/notes.txt",
+            "draft-table.tdt",
         ]
         .map(String::from)
         .to_vec();
-        assert_eq!(choose(&dir, &r("o/m")).unwrap().0, dir[..8].to_vec());
+        let want: Vec<String> = dir[..8].iter().chain(&dir[12..]).cloned().collect();
+        assert_eq!(choose(&dir, &r("o/m")).unwrap().0, want);
         assert!(choose(&dir[1..], &r("o/m")).is_err());
     }
 

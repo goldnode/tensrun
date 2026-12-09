@@ -65,15 +65,19 @@ fn a_tag_downloads_its_file_into_the_hugging_face_layout_once() {
     assert_eq!(events, ["have m-Q8_0.gguf"]);
     assert_eq!(hub.seen().iter().filter(|s| s.server == "cdn").count(), before);
 
-    assert_eq!(locate(&HubRef::parse("org/m-GGUF:Q8_0").unwrap(), &l).unwrap(), Located::Here(path.clone()));
-    // Online, the Hub's listing decides (Q4_K_M with no tag), though only Q8_0 is cached; offline, the cached
-    // snapshot.
-    match locate(&HubRef::parse("org/m-GGUF").unwrap(), &l).unwrap() {
+    assert_eq!(locate(&HubRef::parse("org/m-GGUF:Q8_0").unwrap(), &l, false).unwrap(), Located::Here(path.clone()));
+    // Asking the Hub first (pull), its listing decides (Q4_K_M with no tag), though only Q8_0 is cached; offline,
+    // the cached snapshot.
+    match locate(&HubRef::parse("org/m-GGUF").unwrap(), &l, false).unwrap() {
         Located::Fetch(plan) => assert_eq!(plan.files, ["m-Q4_K_M.gguf"]),
         other => panic!("{other:?}"),
     }
     let offline = locations(&dir, &hub, &[("HF_HUB_OFFLINE", "1")]);
-    assert_eq!(locate(&HubRef::parse("org/m-GGUF").unwrap(), &offline).unwrap(), Located::Here(path));
+    assert_eq!(locate(&HubRef::parse("org/m-GGUF").unwrap(), &offline, false).unwrap(), Located::Here(path.clone()));
+    // Opening a model, the cached copy is used without asking the Hub at all.
+    let asked = hub.seen().len();
+    assert_eq!(locate(&HubRef::parse("org/m-GGUF").unwrap(), &l, true).unwrap(), Located::Here(path));
+    assert_eq!(hub.seen().len(), asked);
 }
 
 #[test]
@@ -115,7 +119,7 @@ fn split_models_and_model_directories_bring_every_file_they_need() {
     // A file kept in git is named by its git blob id, reached through the Hub's relative redirect.
     let target = std::fs::read_link(path.join("config.json")).unwrap();
     assert_eq!(target, PathBuf::from(format!("../../blobs/{}", git_id(b"{}"))));
-    assert_eq!(locate(&HubRef::parse("org/d").unwrap(), &l).unwrap(), Located::Here(path));
+    assert_eq!(locate(&HubRef::parse("org/d").unwrap(), &l, false).unwrap(), Located::Here(path));
 }
 
 #[test]
@@ -235,7 +239,7 @@ print("ok")
 
     let theirs_env = locations(&dir, &hub, &[("HF_HUB_CACHE", theirs.to_str().unwrap()), ("HF_HUB_OFFLINE", "1")]);
     // Offline, the cache huggingface_hub wrote is chosen from.
-    match locate(&HubRef::parse("org/j-GGUF").unwrap(), &theirs_env).unwrap() {
+    match locate(&HubRef::parse("org/j-GGUF").unwrap(), &theirs_env, false).unwrap() {
         Located::Here(path) => assert_eq!(std::fs::read(path).unwrap(), [7; 3000]),
         other => panic!("{other:?}"),
     }
@@ -295,6 +299,6 @@ fn one_file_is_fetched_into_the_snapshot_and_found_again_offline() {
     // Offline, the cached file is found again.
     let offline = locations(&dir, &hub, &[("HF_HUB_OFFLINE", "1")]);
     let name = HubRef::parse("org/pipe:sd_xl_base_1.0.safetensors").unwrap();
-    assert_eq!(locate(&name, &offline).unwrap(), Located::Here(path.clone()));
+    assert_eq!(locate(&name, &offline, false).unwrap(), Located::Here(path.clone()));
     assert_eq!(cached(&name, &offline), Some(path));
 }

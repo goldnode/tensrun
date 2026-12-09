@@ -128,6 +128,7 @@ fn main() -> ExitCode {
         Command::Rerank(args) => rerank::rerank(args, cli.verbose > 0).map(|()| String::new()),
         Command::Ps => keep::ps(),
         Command::Stop(args) => keep::stop(args.model.as_deref(), args.all),
+        Command::Cache(args) => open::cache_command(args.action.as_deref()),
         Command::Chat(args) => chat(args).map(|()| String::new()),
     };
     match result {

@@ -633,11 +633,12 @@ pub fn resolve_found(
     kinds: &[Kind],
 ) -> Result<(Option<String>, PathBuf, Vec<PathBuf>), String> {
     let mut library = library()?;
-    // A Hugging Face repository is looked up and fetched by tensrun itself (src/hub): the Hub is asked which file the
-    // name means, as llama.cpp's `-hf` asks.
+    // A Hugging Face repository is looked up and fetched by tensrun itself (src/hub): a copy already downloaded is
+    // used as it is (the owner's choice: a model here opens without a network), else the Hub is asked which file
+    // the name means. `tensrun pull` asks the Hub first, to bring a copy up to date.
     if let Some(hub) = repository(&mut library, name) {
         let env = Environment::from_process();
-        return match hub::locate(&hub, &env).map_err(|e| e.to_string())? {
+        return match hub::locate(&hub, &env, true).map_err(|e| e.to_string())? {
             Located::Here(path) => Ok((None, path, Vec::new())),
             Located::Fetch(plan) if download => fetch(&hub, &plan, &env).map(|path| (None, path, Vec::new())),
             Located::Fetch(_) => Err(format!(
@@ -781,7 +782,7 @@ pub fn pull(name: &str) -> Result<String, String> {
         format!("{name:?} is not a Hugging Face repository id (organisation/name[:quant][@revision])")
     })?;
     let env = Environment::from_process();
-    let path = match hub::locate(&hub, &env).map_err(|e| e.to_string())? {
+    let path = match hub::locate(&hub, &env, false).map_err(|e| e.to_string())? {
         Located::Here(path) => {
             if !crate::logging::quiet() {
                 eprintln!("{hub} is already on this machine");

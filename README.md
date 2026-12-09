@@ -84,14 +84,69 @@ models. In the fast mode a reply can differ between devices and from the exact m
 two next words were almost equally likely. Choose fast for speed, exact
 for reproducible results or for checking a model.
 
-**A smaller KV cache.** `--cache-type-k q8_0 --cache-type-v q8_0` (or `q4_0`) stores the attention's keys and values in
-about half (a quarter) of the memory, so that a long context fits on the GPU beside the model. Fast mode only, with the
-whole model on the GPU; the default stays F16. The cache is rotated before it is quantised (a Hadamard transform that
-spreads each head's outliers over its block), which keeps the loss small: on Qwen2.5-0.5B the logits move about 1.2 from
-the F16 cache's with Q8_0. Llama-3.1-8B Q4_K_M with a context of 131,072 tokens and an 11,000-token prompt (a 16 GB GPU):
-with F16 the cache does not fit beside the model
-and only its matrix products run on the GPU, 4.1 tokens/s; with Q8_0 everything runs there, 55 tokens/s (Q4_0: 57). At a
-context that fits either way it costs a little: 61 tokens/s with F16, 55 with Q8_0, at 11,000 tokens of context.
+**The KV cache at 8 bits.** In the fast mode tensrun stores the attention's keys and values at 8 bits (Q8_0) by default,
+in about half the memory of 16 bits, so that twice the context fits beside the model, and long conversations slow
+down less. Llama-3.1-8B Q4_K_M on a 16 GB card, tokens per second generated after a prompt of each length:
+
+| context | F16 cache | Q8_0 (the default) | Q4_0 |
+|---|---|---|---|
+| 1,000 | 79.6 | 77.7 | 78.2 |
+| 8,000 | 65.7 | 70.0 | 73.5 |
+| 32,000 | 42.1 | 50.7 | 58.3 |
+| 64,000 | 28.7 | 37.1 | 45.1 |
+
+The cache is rotated before it is quantised (a Hadamard transform that spreads each head's outliers over its block),
+which keeps the loss small: on the same model the next-token probabilities move by a KL divergence of 0.0005 with
+Q8_0 and 0.004 with Q4_0 after 16,000 tokens (a Q4_K_M file of the model moves them by about 0.09). `--cache-type-k
+f16 --cache-type-v f16` gives the 16-bit cache, `q4_0` a quarter of its memory. The exact mode keeps 16 bits, and so
+does a model that does not run wholly on the GPU, or whose heads do not suit the quantised blocks; so do embeddings
+and scores, whose vectors are the model's own. With a context too long for a 16-bit cache beside the model, the
+quantised one keeps everything on the GPU: Llama-3.1-8B with a context of 131,072 tokens and an 11,000-token prompt
+ran at 4.1 tokens/s with F16 (only its matrix products on the GPU) and 55 with Q8_0.
+
+**Draft tables.** A model has phrasings of its own that it uses again and again. A draft table lists, for runs of 2
+to 8 tokens, what the model most often wrote next, learnt from its own replies; tensrun proposes from it where prompt
+lookup has nothing, and the model checks every proposal in one pass. Llama-3.1-8B and Llama-3.2-1B generate 1.19 times
+as fast with their tables (82.6 to 97.9 tokens a second for the 8B; how-to answers 1.25, writing 1.08). A table is a
+file of tens of MB that comes with a model: in the GGUF file's metadata (other programs load the file as usual and
+ignore it), beside it as `<model name>.tdt`, or as `draft-table.tdt` in a Hugging Face directory. `--draft-table FILE`
+names one, `--draft-table off` uses none. One table serves every quantisation of a model, and its directory: a table
+from Llama-3.2-1B Q4_K_M's replies gave its BF16 weights the same 1.20. In the fast mode only; the exact mode gains
+too little from it.
+
+**Draft tables learnt as you use them (opt in).** With `--learn-drafts` tensrun builds a draft table for each model
+from that model's own replies to you, and keeps it between runs, so the model gets quicker at the kind of thing you ask
+it for. Llama-3.1-8B, after answering 150 questions, generated new answers 1.08 times as fast; after 600, 1.12 times
+(83.9 to 94.0 tokens a second; code 1.19 times). It keeps learning as long as it is used.
+
+How it works, and what it keeps:
+
+- After each reply, tensrun notes which token followed each run of 2 to 8 tokens in it, and how often each run has
+  been seen. It proposes from runs it has seen at least twice, where nothing else proposes, and the model checks every
+  proposal: the reply is the model's own. (In the fast mode, any drafting can change a reply now and then: the GPU
+  adds up a check of several tokens in another order than one token, and where two words are nearly equally likely
+  the other can win. The exact mode does not propose from tables.)
+- The table is a file in tensrun's cache directory, `~/.cache/tensrun/draft-tables/` (`$XDG_CACHE_HOME/tensrun/
+  draft-tables/` where that is set), one for each model, written in the background as it grows and when tensrun stops.
+  It is readable by you alone and stays below about 40 MB a model: the runs seen least are dropped first.
+- It holds no text as written, only token numbers and hashes of runs of them, but it is a summary of what the model
+  wrote to you: someone with the file and the model could piece together phrases that came up often. Treat it as you
+  would your chat history.
+- It is off unless you ask for it. `tensrun cache` shows how much the tables take, `tensrun cache clear` removes them
+  (and the prompts kept on disk); without `--learn-drafts` the tables are neither read nor written.
+
+**Prompts read once.** A long prompt that comes back (an agent's instructions, a document asked about again) is not
+read again. A server (`tensrun serve`, and the one `--keep` starts) keeps the conversations a model moves on from in
+the computer's memory (`--prompt-cache`, 4 GiB a model) and starts a request from the one it begins as: two
+conversations with 2,800-token instructions in turn, Llama-3.1-8B, read their prompts in 30 ms instead of 860 from the
+second round. Between runs, a beginning of 1,000 tokens or more seen a second time is kept on disk, in
+`~/.cache/tensrun/prompts` (`$XDG_CACHE_HOME/tensrun/prompts` where that is set), written in the background, and read
+by a later run that begins the same way: `tensrun run` with the same 2,700-token instructions took 2.4 s, then 1.6 s
+from the third run (6.0 and 1.9 s in the exact mode, the same reply). The files hold your prompts in the model's own
+form, readable by you alone; they take at most `--prompt-cache-disk` GiB (10), the least recently used going first.
+`tensrun cache` says how much they take, `tensrun cache clear` removes them, and `--prompt-cache-disk 0` keeps none.
+The exact mode's reply is the same either way; the fast mode's can differ a little, as it does wherever a prompt is
+read in parts. Not for models with a recurrent state (Qwen 3.5, LFM2), pictures, or an MTP head.
 
 **Prompt lookup.** By default tensrun looks back through the conversation for the last place where the reply's
 latest three or four tokens appeared, and proposes the tokens that followed there for the model to check, several in one
@@ -337,8 +392,9 @@ the vector as an array of numbers (a text on each line of standard input without
 implementations on the same file to within 5e-5 per value, and a GPU gives the CPU's bits.
 
 **Another server's model.** `tensrun chat --api <address>` and `tensrun run --api <address>` talk to any
-OpenAI-compatible server and load nothing here: `--api http://host:8080/v1`, with `--api-key` (or TENSRUN_API_KEY,
-OPENAI_API_KEY) where the server asks for one. `-m` then names the model to that server.
+OpenAI-compatible server and load nothing here: `--api http://host:8080/v1`, with `--api-key` (or TENSRUN_API_KEY)
+where the server asks for one. OPENAI_API_KEY is used for OpenAI's own API (`--api https://api.openai.com/v1`) and
+never sent to another server. `-m` then names the model to that server.
 
 ## Finding and downloading models
 
@@ -350,8 +406,9 @@ OPENAI_API_KEY) where the server asks for one. `-m` then names the model to that
 - a nickname from the configuration file (below);
 - a Hugging Face repository, `org/name` or `org/name:QUANT`, optionally `@revision` (a branch, a tag or a
   commit): the GGUF file with that quantization (Q4_K_M, then Q8_0, when none is given), or the repository's model
-  directory. The Hub is asked which file that is, so that a name means the same file on every machine; the files
-  already downloaded are chosen from only when the Hub cannot be asked (offline).
+  directory. A copy already downloaded is used as it is, without asking the Hub, so a model on this machine opens
+  at once and without a network; otherwise the Hub is asked which file the name means. `tensrun pull` always asks
+  the Hub, and brings a copy up to date when the repository has moved on.
 
 A repository that is not on this machine is downloaded by `tensrun pull -m org/name[:QUANT]`, or by `--download` on
 `chat`, `run`, `serve`, `embed` and `rerank`. A name of a few words never downloads anything. Downloads go to the
