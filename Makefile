@@ -16,7 +16,7 @@ fmt:
 # A non-ASCII byte after a comment marker on a line of source, or anywhere in a Markdown file, is refused: the lines
 # are printed. String literals and data files are not looked at (COMMENTING.md, "ASCII only").
 ascii:
-	@! git ls-files '*.rs' '*.cu' '*.cuh' | LC_ALL=C xargs grep -n '//.*[^[:print:][:space:]]' /dev/null
+	@! git ls-files '*.rs' '*.cu' '*.cuh' '*.js' | LC_ALL=C xargs grep -n '//.*[^[:print:][:space:]]' /dev/null
 	@! git ls-files '*.py' '*.sh' '*.yml' '*.toml' Makefile | LC_ALL=C xargs grep -n '#.*[^[:print:][:space:]]' /dev/null
 	@! git ls-files '*.md' | LC_ALL=C xargs grep -n '[^[:print:][:space:]]' /dev/null
 

@@ -153,7 +153,11 @@ impl Opener {
             picture_sizes: None,
             device,
             gpu_weight_bytes,
-            precision: args.mode.parse::<tenslib::model::Precision>().map_err(|e| e.to_string())?,
+            precision: match args.mode.as_str() {
+                "fp4" => tenslib::model::Precision::Fast,
+                mode => mode.parse::<tenslib::model::Precision>().map_err(|e| e.to_string())?,
+            },
+            fp4_prompts: args.mode == "fp4",
             draft: match &args.draft {
                 Some(name) => {
                     let (path, parts) =
@@ -345,20 +349,26 @@ impl Opener {
 }
 
 /// The directory of the prompts kept on disk (`--prompt-cache-disk`): `$XDG_CACHE_HOME/tensrun/prompts`, else
-/// `~/.cache/tensrun/prompts`.
+/// `~/.cache/tensrun/prompts` (on Windows `%LOCALAPPDATA%\tensrun\prompts`).
 pub fn prompt_cache_dir() -> std::path::PathBuf {
     cache_home().join("tensrun").join("prompts")
 }
 
-/// `$XDG_CACHE_HOME`, else `~/.cache`.
+/// `$XDG_CACHE_HOME`, else `~/.cache`; on Windows, which sets no `HOME`, `%LOCALAPPDATA%` (the folder for a user's
+/// data that is not copied between machines, as caches are).
 fn cache_home() -> std::path::PathBuf {
-    std::env::var_os("XDG_CACHE_HOME").filter(|d| !d.is_empty()).map(std::path::PathBuf::from).unwrap_or_else(|| {
-        std::env::var_os("HOME").map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir).join(".cache")
+    let set = |name: &str| std::env::var_os(name).filter(|d| !d.is_empty()).map(std::path::PathBuf::from);
+    set("XDG_CACHE_HOME").unwrap_or_else(|| {
+        if cfg!(windows) {
+            set("LOCALAPPDATA").unwrap_or_else(std::env::temp_dir)
+        } else {
+            set("HOME").unwrap_or_else(std::env::temp_dir).join(".cache")
+        }
     })
 }
 
 /// The directory of the draft tables learnt from use (`--learn-drafts`): `$XDG_CACHE_HOME/tensrun/draft-tables`, else
-/// `~/.cache/tensrun/draft-tables`.
+/// `~/.cache/tensrun/draft-tables` (on Windows `%LOCALAPPDATA%\tensrun\draft-tables`).
 pub fn learnt_tables_dir() -> std::path::PathBuf {
     cache_home().join("tensrun").join("draft-tables")
 }
