@@ -26,9 +26,9 @@ use std::time::Instant;
 
 use tenstag::{AddedToConfig, Entry, Format, Library, Location, Locations, Source};
 
-use crate::hub::{self, Environment, HubRef, Located, Plan, Progress};
 use tenslib::formats::hf_dir::HfDirectory;
 use tenslib::formats::policy::{ReadOptions, ReadPolicy};
+use tenslib::hub::{self, Environment, HubRef, Located, Plan, Progress};
 
 /// The owner of tensrun's tags, and of the model folders it adds to tenstag's configuration: its repository, a name no
 /// other program will choose, as tenstag asks of an owner. tensrun writes and removes only its own tags; other
@@ -633,7 +633,7 @@ pub fn resolve_found(
     kinds: &[Kind],
 ) -> Result<(Option<String>, PathBuf, Vec<PathBuf>), String> {
     let mut library = library()?;
-    // A Hugging Face repository is looked up and fetched by tensrun itself (src/hub): a copy already downloaded is
+    // A Hugging Face repository is looked up and fetched by tenslib's hub module: a copy already downloaded is
     // used as it is (the owner's choice: a model here opens without a network), else the Hub is asked which file
     // the name means. `tensrun pull` asks the Hub first, to bring a copy up to date.
     if let Some(hub) = repository(&mut library, name) {
@@ -641,7 +641,7 @@ pub fn resolve_found(
         return match hub::locate(&hub, &env, true).map_err(|e| e.to_string())? {
             Located::Here(path) => Ok((None, path, Vec::new())),
             Located::Fetch(plan) if download => fetch(&hub, &plan, &env).map(|path| (None, path, Vec::new())),
-            Located::Fetch(_) => Err(format!(
+            _ => Err(format!(
                 "{hub} is not on this machine: download it with `tensrun pull -m {hub}`, or add --download"
             )),
         };
@@ -790,6 +790,7 @@ pub fn pull(name: &str) -> Result<String, String> {
             path
         }
         Located::Fetch(plan) => fetch(&hub, &plan, &env)?,
+        _ => return Err(format!("{hub}: tenslib found it in a way this tensrun does not know")),
     };
     Ok(format!("{}\n", path.display()))
 }
@@ -813,8 +814,11 @@ fn fetch(hub: &HubRef, plan: &Plan, env: &Environment) -> Result<PathBuf, String
             }
         }
         Progress::Received { file } => eprintln!("\r  {file}: done{}", " ".repeat(30)),
+        _ => {}
     };
-    hub::Hub::new(env).fetch(plan, &mut progress).map_err(|e| e.to_string())
+    hub::Hub::with_user_agent(env, &format!("tensrun/{}", env!("CARGO_PKG_VERSION")))
+        .fetch(plan, &mut progress)
+        .map_err(|e| e.to_string())
 }
 
 /// Who added a configuration's location and when, in words: "added by tensrun, 2026-11-24".

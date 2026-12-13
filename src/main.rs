@@ -31,7 +31,6 @@
 mod cli;
 mod devices;
 mod embed;
-mod hub;
 mod inspect;
 mod keep;
 mod loading;

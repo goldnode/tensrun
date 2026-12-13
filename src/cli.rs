@@ -143,8 +143,9 @@ pub struct SessionArgs {
 
     /// `fast` (the default): rounds the inputs of the matrix products to 8 bits per block, for speed (prompts
     /// about five times as fast as exact on a GPU); replies differ a little between devices. `exact`: exact
-    /// float32 arithmetic, the same reply on every device and however the model is split. The README explains
-    /// both.
+    /// float32 arithmetic, the same reply on every device and however the model is split. `fp4`: the fast mode,
+    /// with prompts read in 4 bits for NVFP4 and MXFP4 model files on an RTX 50 series GPU (their products two to
+    /// three times as fast; replies a little further from exact). The README explains them.
     #[arg(long, default_value = "fast")]
     pub mode: String,
 
@@ -364,7 +365,7 @@ pub struct EncoderArgs {
     #[arg(long, default_value = "auto")]
     pub device: String,
 
-    /// `fast` or `exact`: as for chat (`tensrun chat --help`).
+    /// `fast`, `exact` or `fp4`: as for chat (`tensrun chat --help`).
     #[arg(long, default_value = "fast")]
     pub mode: String,
 

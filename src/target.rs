@@ -134,7 +134,8 @@ impl Target {
                 let mut pieces = |piece: Piece| match piece {
                     Piece::Reasoning(text) => event(Part::Reasoning, text),
                     Piece::Answer(text) => event(Part::Answer, text),
-                    Piece::ToolCall { .. } => true,
+                    // Tool calls, and any piece a later tensserve adds: not shown as they come.
+                    _ => true,
                 };
                 let reply = engine.chat(request, &mut pieces).map_err(|failure| failure.error.message.clone())?;
                 Ok(Outcome {
