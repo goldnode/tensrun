@@ -6,6 +6,15 @@ other programs. tensrun is a single program: it loads the model itself, with not
 tensrun is the command-line program of the [tenslib](https://github.com/tenslib/tenslib) libraries (tenslib's
 README, "The libraries it is built from").
 
+```bash
+cargo install tensrun
+```
+
+`cargo install` builds it from source ([Rust](https://rustup.rs) needed). The
+[GitHub Releases](https://github.com/goldnode/tensrun/releases) have it built for Linux (x86-64 and ARM), macOS (Apple
+silicon and Intel) and Windows, as archives to unpack and run. Both have NVIDIA GPU support where NVIDIA's driver is
+there (nothing else to install).
+
 ```text
 tensrun chat [-m <model>] [options]         talk to a model
 tensrun inspect -m <model>                  show what is in a model file
@@ -84,6 +93,17 @@ models. In the fast mode a reply can differ between devices and from the exact m
 two next words were almost equally likely. Choose fast for speed, exact
 for reproducible results or for checking a model.
 
+`--mode fp4` is the fast mode with prompts read in 4 bits, for model files whose weights are NVFP4 or MXFP4, on an
+RTX 50 series GPU. Products of those weights in a call of 32 tokens or more (reading a prompt), the experts of a
+mixture included, round their input to the same 4-bit format and run on the GPU's 4-bit tensor cores; generating,
+and checking drafts, stays at 8 bits. On an RTX 5060 Ti, Llama-3.1-8B in NVFP4 reads prompts at 6,099 tokens a
+second, against 2,377 in the fast mode, and gpt-oss-20b (MXFP4 experts) at 6,256 against 4,842. It moves the numbers
+further than the fast mode: after a prompt of 1,024 tokens read so, the next-token distributions of a reply differ
+from the exact mode's by a KL divergence of 0.0015 on average on Llama-3.1-8B (the fast mode: 0.0002) and 0.051 on
+gpt-oss-20b (the fast mode: 0.036), and its results are not the same on other hardware. Everything else is the fast
+mode: other weights, tensors the file marks to keep 8 bits, and any other GPU, where tensrun says when the model
+loads that the mode is off.
+
 **The KV cache at 8 bits.** In the fast mode tensrun stores the attention's keys and values at 8 bits (Q8_0) by default,
 in about half the memory of 16 bits, so that twice the context fits beside the model, and long conversations slow
 down less. Llama-3.1-8B Q4_K_M on a 16 GB card, tokens per second generated after a prompt of each length:
@@ -127,7 +147,7 @@ How it works, and what it keeps:
   adds up a check of several tokens in another order than one token, and where two words are nearly equally likely
   the other can win. The exact mode does not propose from tables.)
 - The table is a file in tensrun's cache directory, `~/.cache/tensrun/draft-tables/` (`$XDG_CACHE_HOME/tensrun/
-  draft-tables/` where that is set), one for each model, written in the background as it grows and when tensrun stops.
+  draft-tables/` where that is set; `%LOCALAPPDATA%\tensrun\draft-tables\` on Windows), one for each model, written in the background as it grows and when tensrun stops.
   It is readable by you alone and stays below about 40 MB a model: the runs seen least are dropped first.
 - It holds no text as written, only token numbers and hashes of runs of them, but it is a summary of what the model
   wrote to you: someone with the file and the model could piece together phrases that came up often. Treat it as you
@@ -140,7 +160,8 @@ read again. A server (`tensrun serve`, and the one `--keep` starts) keeps the co
 the computer's memory (`--prompt-cache`, 4 GiB a model) and starts a request from the one it begins as: two
 conversations with 2,800-token instructions in turn, Llama-3.1-8B, read their prompts in 30 ms instead of 860 from the
 second round. Between runs, a beginning of 1,000 tokens or more seen a second time is kept on disk, in
-`~/.cache/tensrun/prompts` (`$XDG_CACHE_HOME/tensrun/prompts` where that is set), written in the background, and read
+`~/.cache/tensrun/prompts` (`$XDG_CACHE_HOME/tensrun/prompts` where that is set; `%LOCALAPPDATA%\tensrun\prompts` on
+Windows), written in the background, and read
 by a later run that begins the same way: `tensrun run` with the same 2,700-token instructions took 2.4 s, then 1.6 s
 from the third run (6.0 and 1.9 s in the exact mode, the same reply). The files hold your prompts in the model's own
 form, readable by you alone; they take at most `--prompt-cache-disk` GiB (10), the least recently used going first.
@@ -416,7 +437,7 @@ Hugging Face cache (`~/.cache/huggingface/hub`, or HF_HOME, HF_HUB_CACHE), which
 local tools share: what one of them downloaded the others use without downloading again. Every file is checked against
 the identity the Hub gives (the SHA-256 of a large file, git's blob id of a small one), and an interrupted download
 resumes. HF_TOKEN (or `hf auth login`) gives a token for gated models; HF_HUB_OFFLINE=1 keeps tensrun off the network.
-The downloads are tensrun's own (`src/hub`), written in the cache's layout as huggingface_hub writes it.
+The downloads are tenslib's (its `hub` module), written in the cache's layout as huggingface_hub writes it.
 
 `tensrun models` looks in the Hugging Face cache, the LLAMA_CACHE folder (else `~/.cache/llama.cpp`, with the names
 older downloads there were made under), LM Studio's models folder (wherever LM Studio's settings put it), Ollama's
@@ -531,14 +552,14 @@ keep their own stores of models, which tensrun reads too. For serving many users
 The speed of the two on the same files:
 
 <!-- speed:tensrun -->
-(Measured 2026-11-19 to 2026-12-08 on a mid-range RTX 50 series GPU (16 GB) and an 8-core 10th-generation Intel desktop CPU; tokens per second.)
+(Measured 2026-11-19 to 2026-12-12 on a mid-range RTX 50 series GPU (16 GB) and an 8-core 10th-generation Intel desktop CPU; tokens per second.)
 
 | | generation, exact / fast / llama.cpp | 500-token prompt, exact / fast / llama.cpp |
 |---|---|---|
 | Qwen2.5-0.5B Q4_K_M, GPU | 512 / 714 / 526 | 10,676 / 46,120 / 29,999 |
 | Llama-3.2-1B Q4_K_M, GPU | 356 / 415 / 409 | 4,655 / 24,574 / 22,920 |
 | Llama-3.1-8B Q4_K_M, GPU | 71.8 / 83.2 / 83.5 | 660 / 3,603 / 3,625 |
-| gpt-oss-20b, GPU | 109 / 139 / 132 | 1,024 / 4,963 / 4,982 |
+| gpt-oss-20b, GPU | 110 / 140 / 132 | 1,026 / 4,842 / 4,897 |
 | Qwen3-30B-A3B Q4_K_M, larger than the GPU (2.6 of 17.1 GiB on the CPU) | 70.9 / 77.2 / 83.4 | 576 / 960 / 1,047 |
 | Qwen2.5-32B Q4_K_M, larger than the GPU (4.0 of 18.1 GiB on the CPU) | 4.8 / 5.3 / 5.7 | 128 / 404 / 444 |
 | Llama-3.2-1B Q4_K_M, CPU (8 threads) | 27 / 29 / 30 | 142 / 327 / 327 |

@@ -26,9 +26,9 @@ use std::time::Instant;
 
 use tenstag::{AddedToConfig, Entry, Format, Library, Location, Locations, Source};
 
-use crate::hub::{self, Environment, HubRef, Located, Plan, Progress};
 use tenslib::formats::hf_dir::HfDirectory;
 use tenslib::formats::policy::{ReadOptions, ReadPolicy};
+use tenslib::hub::{self, Environment, HubRef, Located, Plan, Progress};
 
 /// The owner of tensrun's tags, and of the model folders it adds to tenstag's configuration: its repository, a name no
 /// other program will choose, as tenstag asks of an owner. tensrun writes and removes only its own tags; other
@@ -633,7 +633,7 @@ pub fn resolve_found(
     kinds: &[Kind],
 ) -> Result<(Option<String>, PathBuf, Vec<PathBuf>), String> {
     let mut library = library()?;
-    // A Hugging Face repository is looked up and fetched by tensrun itself (src/hub): a copy already downloaded is
+    // A Hugging Face repository is looked up and fetched by tenslib's hub module: a copy already downloaded is
     // used as it is (the owner's choice: a model here opens without a network), else the Hub is asked which file
     // the name means. `tensrun pull` asks the Hub first, to bring a copy up to date.
     if let Some(hub) = repository(&mut library, name) {
@@ -641,7 +641,7 @@ pub fn resolve_found(
         return match hub::locate(&hub, &env, true).map_err(|e| e.to_string())? {
             Located::Here(path) => Ok((None, path, Vec::new())),
             Located::Fetch(plan) if download => fetch(&hub, &plan, &env).map(|path| (None, path, Vec::new())),
-            Located::Fetch(_) => Err(format!(
+            _ => Err(format!(
                 "{hub} is not on this machine: download it with `tensrun pull -m {hub}`, or add --download"
             )),
         };
@@ -790,6 +790,7 @@ pub fn pull(name: &str) -> Result<String, String> {
             path
         }
         Located::Fetch(plan) => fetch(&hub, &plan, &env)?,
+        _ => return Err(format!("{hub}: tenslib found it in a way this tensrun does not know")),
     };
     Ok(format!("{}\n", path.display()))
 }
@@ -813,8 +814,11 @@ fn fetch(hub: &HubRef, plan: &Plan, env: &Environment) -> Result<PathBuf, String
             }
         }
         Progress::Received { file } => eprintln!("\r  {file}: done{}", " ".repeat(30)),
+        _ => {}
     };
-    hub::Hub::new(env).fetch(plan, &mut progress).map_err(|e| e.to_string())
+    hub::Hub::with_user_agent(env, &format!("tensrun/{}", env!("CARGO_PKG_VERSION")))
+        .fetch(plan, &mut progress)
+        .map_err(|e| e.to_string())
 }
 
 /// Who added a configuration's location and when, in words: "added by tensrun, 2026-11-24".
@@ -863,6 +867,29 @@ fn places(locations: &Locations) -> String {
     out
 }
 
+/// `path` as people write it. On Windows `canonicalize` gives the verbatim form (`\\?\C:\models`,
+/// `\\?\UNC\server\share\models`), which works but is not what anyone types and is what the configuration file and the
+/// messages would then show: the ordinary form (`C:\models`, `\\server\share\models`) where it names the same folder.
+/// A path longer than the ordinary form allows (260 characters) keeps the verbatim form, which it needs.
+fn plain(path: PathBuf) -> PathBuf {
+    #[cfg(windows)]
+    {
+        let text = path.to_string_lossy();
+        if text.len() < 260 {
+            if let Some(share) = text.strip_prefix(r"\\?\UNC\") {
+                return PathBuf::from(format!(r"\\{share}"));
+            }
+            if let Some(rest) = text.strip_prefix(r"\\?\")
+                && let [letter, b':', b'\\', ..] = rest.as_bytes()
+                && letter.is_ascii_alphabetic()
+            {
+                return PathBuf::from(rest);
+            }
+        }
+    }
+    path
+}
+
 /// Whether two paths name one folder: the same after links are resolved, or as written when they cannot be.
 fn same_folder(a: &Path, b: &Path) -> bool {
     match (a.canonicalize(), b.canonicalize()) {
@@ -908,7 +935,7 @@ fn change(
         if !dir.is_dir() {
             return Err(format!("{} is not a folder", dir.display()));
         }
-        let dir = dir.canonicalize().map_err(|e| format!("{}: {e}", dir.display()))?;
+        let dir = plain(dir.canonicalize().map_err(|e| format!("{}: {e}", dir.display()))?);
         match locations.add_to_config(&Location::folder(&dir), Some(OWNER)).map_err(|e| e.to_string())? {
             AddedToConfig::Added(_) => {
                 let _ = writeln!(out, "added {} to {}", dir.display(), config.display());
@@ -1244,14 +1271,30 @@ mod tests {
 
     /// A new folder with `hand/` and `mine/` in it, and locations whose configuration file is `config.toml` there
     /// with `text` in it; no defaults of the machine's are read (HOME is the folder).
+    /// Windows' verbatim paths are shown and written in the ordinary form where it names the same folder.
+    #[cfg(windows)]
+    #[test]
+    fn verbatim_paths_are_written_plain() {
+        assert_eq!(plain(PathBuf::from(r"\\?\C:\models")), PathBuf::from(r"C:\models"));
+        assert_eq!(plain(PathBuf::from(r"\\?\UNC\server\share\m")), PathBuf::from(r"\\server\share\m"));
+        assert_eq!(plain(PathBuf::from(r"C:\models")), PathBuf::from(r"C:\models"));
+        let long = format!(r"\\?\C:\{}", "a".repeat(300));
+        assert_eq!(plain(PathBuf::from(&long)), PathBuf::from(&long));
+    }
+
     fn locations(text: &str) -> (PathBuf, impl Fn() -> Locations) {
         static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let dir = std::env::temp_dir().join(format!("tensrun-stores-{}-{n}", std::process::id()));
         std::fs::create_dir_all(dir.join("hand")).unwrap();
         std::fs::create_dir_all(dir.join("mine")).unwrap();
-        let dir = dir.canonicalize().unwrap();
-        std::fs::write(dir.join("config.toml"), text.replace("DIR", &dir.to_string_lossy())).unwrap();
+        // The ordinary form, as `--add` writes folders: in Windows' verbatim form (\\?\C:\...) / is not a separator, so
+        // that the configuration's DIR/hand would name one folder called "<dir>/hand".
+        let dir = plain(dir.canonicalize().unwrap());
+        // DIR inside a TOML string, escaped as tenstag writes one: a Windows path's backslashes would otherwise be read
+        // as escapes (C:\Users is not one), and the file would not parse.
+        let escaped = dir.to_string_lossy().replace('\\', "\\\\").replace('"', "\\\"");
+        std::fs::write(dir.join("config.toml"), text.replace("DIR", &escaped)).unwrap();
         let vars = [
             ("HOME", dir.clone()),
             ("TENSTAG_CONFIG", dir.join("config.toml")),

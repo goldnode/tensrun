@@ -1,6 +1,6 @@
 [package]
 name = "tensrun"
-version = "0.1.0-dev"
+version = "0.1.0"
 edition = "2024"
 rust-version = "1.99"
 description = "Run AI models on your own machine: chat in the terminal, answer scripts, or serve the OpenAI-compatible API."
@@ -8,6 +8,9 @@ license = "MIT OR Apache-2.0"
 authors = ["Nick Reynolds (goldnode)"]
 repository = "https://github.com/goldnode/tensrun"
 readme = "README.md"
+# The release workflow's build configuration and its tools are not part of the crate (`cargo install tensrun` builds
+# from it).
+exclude = ["/pyproject.toml", "/tools"]
 keywords = ["llm", "cli", "gguf", "openai", "inference"]
 categories = ["command-line-utilities", "science"]
 
@@ -24,7 +27,10 @@ cuda = ["tenslib/cuda", "tensmem/cuda", "tensserve/cuda"]
 # Command-line parsing. The derive form keeps each option's help text next to its field.
 clap = { version = "4", features = ["derive"] }
 # Ctrl-C while the model is replying stops the reply instead of the program.
-ctrlc = "3"
+# DECISION (2026-12-12): 3.4, before 3.5 took the objc2 crates on macOS, whose own licence note says it is unclear
+# whether distributing them (derived from Apple's SDKs) is allowed; 3.4 uses nix and windows-sys only, so the macOS
+# binaries hold none of them.
+ctrlc = "~3.4.7"
 # Line editing and history at the chat prompt.
 rustyline = "17"
 # The logging facade tenslib reports through; tensrun's own logger (src/logging.rs) prints its messages.
@@ -34,21 +40,18 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # The LLM library and the memory layer. tensmem's version must be the one tenslib names, or a clean build resolves
 # two copies.
-tenslib = { version = "0.1.0-dev" }
-tensmem = { version = "0.11.0" }
+tenslib = { version = "0.1.0", features = ["hub"] }
+tensmem = { version = "0.11.1" }
 # Finds models by name in the Hugging Face cache and other stores, and keeps tags on them (src/models.rs).
 tenstag = { version = "0.12.1" }
 # The OpenAI-compatible API: its types and client (`chat --api`, `run --api`, `--keep`), and the server behind
 # `tensrun serve`. tensserve names tenslib too: tensrun's must be the same version, or a clean build resolves two
 # copies.
-tensapi = { version = "0.7.2" }
-tensserve = { version = "0.1.0-dev" }
+tensapi = { version = "0.7.3" }
+tensserve = { version = "0.1.0" }
 
-# The downloads from the Hugging Face Hub (src/hub): HTTPS without OpenSSL or an async runtime, and the identity
-# checks of what arrives, SHA-256 for large files and git's SHA-1 blob id for small ones.
-ureq = { version = "3", default-features = false, features = ["rustls"] }
+# The names of the private sockets of models kept loaded (src/keep.rs).
 sha2 = "0.10"
-sha1 = "0.10"
 
 [lints.rust]
 missing_docs = "deny"
