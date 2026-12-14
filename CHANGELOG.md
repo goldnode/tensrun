@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.2.0
+
+- **Nothing from your chats is kept on disk unless you turn learning on.** One switch, `learn`, covers both kinds of
+  data tensrun can keep to answer faster later: long prompts seen twice (on disk by default in 0.1.0) and the draft
+  tables learnt from a model's replies to you (0.1.0's `--learn-drafts`). The first chat at a terminal asks, and the
+  answer is kept in tensrun's config file (`~/.config/tensrun/config.toml`, `%APPDATA%\tensrun\config.toml` on
+  Windows); `--learn` and `--no-learn` decide for one run; scripts and servers are not asked and do not learn unless
+  told. `tensrun cache` says whether learning is on. What 0.1.0 kept is left in place, unused; `tensrun cache clear`
+  removes it. `--learn-drafts` still works, as `--learn`.
+- Quieter for a working model: warnings are only what is wrong, slower than it could be, or not as asked; the rest
+  (how a model's files were written, a Hugging Face directory's config.json completed from tenslib's defaults table,
+  a tokenizer with tokens past the embedding's rows, a context made smaller so that the model fits, experts kept on
+  the CPU) is shown with -v only. The speed and token lines, the loading lines and the model's summary are as before.
+- On a GPU's first run, or after a driver update, a line says the GPU's kernels are being prepared, while the driver
+  compiles them.
+- **Linux packages:** each release has a `.deb` and an `.rpm` for x86-64 and ARM, each installed and run on Debian,
+  Ubuntu, RHEL (8 to 10), Fedora and openSUSE before the release, and the same packages are in the signed repositories
+  of [packages.goldnode.org](https://packages.goldnode.org/) (`apt`, `dnf` and `zypper` keep tensrun up to date). Each
+  release also has `SHA256SUMS` and a build attestation of its files (`gh attestation verify <file> --repo
+  goldnode/tensrun`).
+- Help that reads more easily: wrapped to the terminal (at most 100 columns), each option's text under it; `-h` gives
+  each option and command in one short line, `--help` the full explanations.
+- The model's summary line says "greedy replies" where replies always take the most likely token (the model's own
+  setting, or `--temp 0`).
+- With `-v`, and in `tensrun devices`: a note when Windows' power plan is Power saver, which holds the CPU at low
+  speeds (a model with part of its weights on the CPU ran about a third slower).
+
 ## 0.1.0
 
 The first public release. tensrun runs AI models on your own machine, as one program with nothing else to install:

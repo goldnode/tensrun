@@ -33,6 +33,8 @@ mod devices;
 mod embed;
 mod inspect;
 mod keep;
+mod kernel_notice;
+mod learning;
 mod loading;
 mod logging;
 mod models;

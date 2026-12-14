@@ -162,9 +162,9 @@ fn session_flags(args: &SessionArgs) -> Vec<String> {
     if args.read.lenient {
         flags.push("--lenient".to_string());
     }
-    if args.learn_drafts {
-        flags.push("--learn-drafts".to_string());
-    }
+    // The decision this run made (asked, or the config file's, or the flags'), given as such: the server is started
+    // without a terminal and would not ask.
+    flags.push(if crate::learning::decide(args) { "--learn" } else { "--no-learn" }.to_string());
     if args.download && args.draft.is_some() {
         flags.push("--download".to_string());
     }
@@ -559,7 +559,10 @@ mod tests {
                 "4",
                 "--ctx",
                 "4096",
-                "--lenient"
+                "--lenient",
+                // This run's decision about learning, given as such (it comes from this machine's config file when
+                // no flag says).
+                if crate::learning::decide(&session(&["-m", "a"])) { "--learn" } else { "--no-learn" },
             ]
         );
         let again = session(&[&["-m", "a"][..], &flags.iter().map(String::as_str).collect::<Vec<_>>()[..]].concat());

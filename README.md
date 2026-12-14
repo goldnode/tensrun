@@ -3,6 +3,10 @@
 Run AI models on your own machine: chat in the terminal, answer scripts, or serve the OpenAI-compatible API to
 other programs. tensrun is a single program: it loads the model itself, with nothing else to install or start.
 
+**Nothing from your chats is kept on disk unless you turn learning on.** The first time you chat at a terminal,
+tensrun asks; with learning on, it remembers long prompts and the phrases each model writes to you, on this computer
+alone, and answers faster for it. `--learn` and `--no-learn` decide for one run ("Learning from your chats" below).
+
 tensrun is the command-line program of the [tenslib](https://github.com/tenslib/tenslib) libraries (tenslib's
 README, "The libraries it is built from").
 
@@ -12,8 +16,12 @@ cargo install tensrun
 
 `cargo install` builds it from source ([Rust](https://rustup.rs) needed). The
 [GitHub Releases](https://github.com/goldnode/tensrun/releases) have it built for Linux (x86-64 and ARM), macOS (Apple
-silicon and Intel) and Windows, as archives to unpack and run. Both have NVIDIA GPU support where NVIDIA's driver is
-there (nothing else to install).
+silicon and Intel) and Windows, as archives to unpack and run, and for Linux as `.deb` and `.rpm` packages too. All of
+them have NVIDIA GPU support where NVIDIA's driver is there (nothing else to install).
+
+On Debian, Ubuntu, Fedora, RHEL and its clones, and openSUSE, [packages.goldnode.org](https://packages.goldnode.org/)
+has the same packages in signed repositories, so that tensrun is updated with the rest of the system: once the
+repository is added as that page shows, `sudo apt install tensrun` (or `dnf`, or `zypper`).
 
 ```text
 tensrun chat [-m <model>] [options]         talk to a model
@@ -27,6 +35,7 @@ tensrun embed -m <model> [text]...          the embeddings of texts, for a model
 tensrun rerank -m <model> <query> <document>...   score documents against a query, with a reranking model
 tensrun ps                                  list the models kept loaded in the background (--keep)
 tensrun stop [-m <text> | --all]            stop the only one, every one whose name holds the text, or all
+tensrun cache [clear]                       what learning from your chats keeps (off unless turned on), or remove it
 ```
 
 A `<model>` is a .gguf file or a Hugging Face model directory, or a name (see "Finding and downloading models"),
@@ -134,40 +143,42 @@ names one, `--draft-table off` uses none. One table serves every quantisation of
 from Llama-3.2-1B Q4_K_M's replies gave its BF16 weights the same 1.20. In the fast mode only; the exact mode gains
 too little from it.
 
-**Draft tables learnt as you use them (opt in).** With `--learn-drafts` tensrun builds a draft table for each model
-from that model's own replies to you, and keeps it between runs, so the model gets quicker at the kind of thing you ask
-it for. Llama-3.1-8B, after answering 150 questions, generated new answers 1.08 times as fast; after 600, 1.12 times
-(83.9 to 94.0 tokens a second; code 1.19 times). It keeps learning as long as it is used.
+**Learning from your chats: off unless you turn it on.** tensrun can learn from your chats to answer faster later.
+**Nothing from your chats is kept on disk unless you turn learning on.** The first time you chat at a terminal,
+tensrun asks whether to, and keeps your answer in its config file (`~/.config/tensrun/config.toml`, or
+`%APPDATA%\tensrun\config.toml` on Windows: `learn = true` or `learn = false`). `--learn` or `--no-learn` decides for one
+run, whatever the file says. A script, a server, or anything not at a terminal is not asked, and does not learn
+unless the file or a flag says so.
 
-How it works, and what it keeps:
+With learning on, tensrun keeps two things, on this computer and readable by you alone:
 
-- After each reply, tensrun notes which token followed each run of 2 to 8 tokens in it, and how often each run has
-  been seen. It proposes from runs it has seen at least twice, where nothing else proposes, and the model checks every
-  proposal: the reply is the model's own. (In the fast mode, any drafting can change a reply now and then: the GPU
-  adds up a check of several tokens in another order than one token, and where two words are nearly equally likely
-  the other can win. The exact mode does not propose from tables.)
-- The table is a file in tensrun's cache directory, `~/.cache/tensrun/draft-tables/` (`$XDG_CACHE_HOME/tensrun/
-  draft-tables/` where that is set; `%LOCALAPPDATA%\tensrun\draft-tables\` on Windows), one for each model, written in the background as it grows and when tensrun stops.
-  It is readable by you alone and stays below about 40 MB a model: the runs seen least are dropped first.
-- It holds no text as written, only token numbers and hashes of runs of them, but it is a summary of what the model
-  wrote to you: someone with the file and the model could piece together phrases that came up often. Treat it as you
-  would your chat history.
-- It is off unless you ask for it. `tensrun cache` shows how much the tables take, `tensrun cache clear` removes them
-  (and the prompts kept on disk); without `--learn-drafts` the tables are neither read nor written.
+- **Long prompts it has seen twice.** A beginning of 1,000 tokens or more (an agent's instructions, a document asked
+  about again) is kept in `~/.cache/tensrun/prompts` (`$XDG_CACHE_HOME/tensrun/prompts` where that is set;
+  `%LOCALAPPDATA%\tensrun\prompts` on Windows), and a later run that begins the same way starts from it instead of
+  reading it again: `tensrun run` with the same 2,700-token instructions took 2.4 s, then 1.6 s from the third run (6.0
+  and 1.9 s in the exact mode, the same reply). The files hold your prompts in the model's own form; they take at
+  most `--prompt-cache-disk` GiB (10), the least recently used going first. The exact mode's reply is the same either
+  way; the fast mode's can differ a little, as it does wherever a prompt is read in parts. Not for models with a
+  recurrent state (Qwen 3.5, LFM2), pictures, or an MTP head.
+- **The phrases each model writes to you.** A draft table for each model, built from its own replies to you, so that
+  it gets quicker at the kind of thing you ask for: Llama-3.1-8B, after answering 150 questions, generated new answers
+  1.08 times as fast; after 600, 1.12 times (83.9 to 94.0 tokens a second; code 1.19 times). After each reply,
+  tensrun notes which token followed each run of 2 to 8 tokens in it; it proposes from runs it has seen at least
+  twice, where nothing else proposes, and the model checks every proposal, so the reply is the model's own. (In the
+  fast mode, any drafting can change a reply now and then: the GPU adds up a check of several tokens in another order
+  than one token, and where two words are nearly equally likely the other can win. The exact mode does not propose
+  from tables.) The tables are in `~/.cache/tensrun/draft-tables/` (`%LOCALAPPDATA%\tensrun\draft-tables\` on
+  Windows), one for each model, below about 40 MB each. They hold token numbers and hashes of runs of them, no text as
+  written, but they are a summary of what the model wrote to you: treat them as you would your chat history.
 
-**Prompts read once.** A long prompt that comes back (an agent's instructions, a document asked about again) is not
-read again. A server (`tensrun serve`, and the one `--keep` starts) keeps the conversations a model moves on from in
-the computer's memory (`--prompt-cache`, 4 GiB a model) and starts a request from the one it begins as: two
-conversations with 2,800-token instructions in turn, Llama-3.1-8B, read their prompts in 30 ms instead of 860 from the
-second round. Between runs, a beginning of 1,000 tokens or more seen a second time is kept on disk, in
-`~/.cache/tensrun/prompts` (`$XDG_CACHE_HOME/tensrun/prompts` where that is set; `%LOCALAPPDATA%\tensrun\prompts` on
-Windows), written in the background, and read
-by a later run that begins the same way: `tensrun run` with the same 2,700-token instructions took 2.4 s, then 1.6 s
-from the third run (6.0 and 1.9 s in the exact mode, the same reply). The files hold your prompts in the model's own
-form, readable by you alone; they take at most `--prompt-cache-disk` GiB (10), the least recently used going first.
-`tensrun cache` says how much they take, `tensrun cache clear` removes them, and `--prompt-cache-disk 0` keeps none.
-The exact mode's reply is the same either way; the fast mode's can differ a little, as it does wherever a prompt is
-read in parts. Not for models with a recurrent state (Qwen 3.5, LFM2), pictures, or an MTP head.
+`tensrun cache` says whether learning is on, what is kept and where; `tensrun cache clear` removes it all. Turning
+learning off stops tensrun using and adding to what is kept; `tensrun cache clear` removes it. (tensrun 0.1.0 kept long
+prompts on disk without asking; a later version leaves what it kept where it is, unused, and says so when it asks.)
+
+**Prompts read once in a server.** A server (`tensrun serve`, and the one `--keep` starts) keeps the conversations a
+model moves on from in the computer's memory, never on disk (`--prompt-cache`, 4 GiB a model), and starts a request
+from the one it begins as: two conversations with 2,800-token instructions in turn, Llama-3.1-8B, read their prompts in
+30 ms instead of 860 from the second round. They go when the server stops.
 
 **Prompt lookup.** By default tensrun looks back through the conversation for the last place where the reply's
 latest three or four tokens appeared, and proposes the tokens that followed there for the model to check, several in one

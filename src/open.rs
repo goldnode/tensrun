@@ -140,6 +140,7 @@ impl Opener {
             Some(gib) => return Err(format!("--gpu-memory {gib} is not an amount of memory")),
             None => None,
         };
+        let learn = crate::learning::decide(args);
         let options = SessionOptions {
             read: read_options(&args.read),
             parts: Vec::new(),
@@ -180,7 +181,8 @@ impl Opener {
             draft_tables: args.draft_table.as_deref() != Some("off"),
             draft_table: args.draft_table.as_deref().filter(|t| *t != "off").map(std::path::PathBuf::from),
             prompt_cache_bytes: 0,
-            prompt_cache_dir: (args.prompt_cache_disk > 0.0).then(prompt_cache_dir),
+            // Nothing from a chat is written to disk unless learning is on (`learning.rs`).
+            prompt_cache_dir: (learn && args.prompt_cache_disk > 0.0).then(prompt_cache_dir),
             // Set for each model as it is opened (`model_identity`).
             prompt_cache_identity: String::new(),
             // Set for each model as it is opened (`learnt_table_path`).
@@ -199,7 +201,7 @@ impl Opener {
             draft: args.draft.clone(),
             template_replaced: args.chat_template.is_some(),
             kinds: models::CHAT_KINDS,
-            learn: args.learn_drafts,
+            learn,
         })
     }
 
@@ -319,6 +321,17 @@ impl Opener {
                 }
             })
         });
+        // Said once, if the driver's compiling of the GPU kernels is slow (a new GPU or driver).
+        crate::kernel_notice::watch(show);
+        // Said once, with -v: the computer's power setting where it slows the work (Windows' Power saver plan).
+        static POWER: std::sync::Once = std::sync::Once::new();
+        if log::log_enabled!(log::Level::Info) {
+            POWER.call_once(|| {
+                if let Some(note) = crate::devices::power_note() {
+                    log::info!("{note}");
+                }
+            });
+        }
         let prompt_cache_identity = model_identity(&model, &parts);
         let learn_drafts = self.learn.then(|| learnt_table_path(&model));
         let opened = Session::open(
@@ -331,6 +344,11 @@ impl Opener {
         let session = opened.map_err(|e| e.to_string())?;
         for warning in session.warnings() {
             eprintln!("{} {warning}", style::warning());
+        }
+        // Things worth knowing that need nothing done: with -v (as info), so that a run without it shows only what
+        // asks for attention.
+        for note in session.notes() {
+            log::info!("{note}");
         }
         if show {
             eprintln!("{}", style::dim(&summary(&session, self.threads)));
@@ -348,7 +366,7 @@ impl Opener {
     }
 }
 
-/// The directory of the prompts kept on disk (`--prompt-cache-disk`): `$XDG_CACHE_HOME/tensrun/prompts`, else
+/// The directory of the prompts kept on disk (`--learn`, `--prompt-cache-disk`): `$XDG_CACHE_HOME/tensrun/prompts`, else
 /// `~/.cache/tensrun/prompts` (on Windows `%LOCALAPPDATA%\tensrun\prompts`).
 pub fn prompt_cache_dir() -> std::path::PathBuf {
     cache_home().join("tensrun").join("prompts")
@@ -367,7 +385,7 @@ fn cache_home() -> std::path::PathBuf {
     })
 }
 
-/// The directory of the draft tables learnt from use (`--learn-drafts`): `$XDG_CACHE_HOME/tensrun/draft-tables`, else
+/// The directory of the draft tables learnt from use (`--learn`): `$XDG_CACHE_HOME/tensrun/draft-tables`, else
 /// `~/.cache/tensrun/draft-tables` (on Windows `%LOCALAPPDATA%\tensrun\draft-tables`).
 pub fn learnt_tables_dir() -> std::path::PathBuf {
     cache_home().join("tensrun").join("draft-tables")
@@ -446,7 +464,8 @@ pub fn cache_command(action: Option<&str>) -> Result<String, String> {
             ))
         }
         _ => Ok(format!(
-            "{np} kept prompt(s), {:.1} GiB, in {}\n{nt} learnt draft table(s), {:.1} MB, in {}\n",
+            "{}\n{np} kept prompt(s), {:.1} GiB, in {}\n{nt} learnt draft table(s), {:.1} MB, in {}\n",
+            crate::learning::status(),
             gib(bp),
             prompts.display(),
             mb(bt),
@@ -485,8 +504,11 @@ pub fn summary(session: &Session, threads: usize) -> String {
         // A kind a later tenslib may add: said as nothing, as for a template that shows no reasoning.
         _ => "",
     };
+    // Greedy replies (always the most likely token), by the model's own settings or the user's: said here, where a
+    // user reads what the model does, rather than as a warning (the owner, 2026-12-14).
+    let greedy = if session.sampling().temperature == 0.0 { ", greedy replies" } else { "" };
     format!(
-        "{}: {} layers, width {}, context {} tokens, on {}, {}, {} mode{thinking}",
+        "{}: {} layers, width {}, context {} tokens, on {}, {}, {} mode{thinking}{greedy}",
         c.arch.name(),
         c.n_layer,
         c.n_embd,

@@ -21,6 +21,39 @@ fn gpu_note() -> String {
     }
 }
 
+/// Windows' built-in "Power saver" plan, by the identity Windows gives it in every language.
+#[cfg(any(windows, test))]
+const POWER_SAVER: &str = "a1841308-3541-4fab-bc81-f71556f20b4a";
+
+/// Whether `powercfg /getactivescheme`'s answer names the Power saver plan.
+#[cfg(any(windows, test))]
+fn names_power_saver(answer: &str) -> bool {
+    answer.to_ascii_lowercase().contains(POWER_SAVER)
+}
+
+/// A note when the computer's power setting slows the work: on Windows, the Power saver plan, which holds the CPU
+/// at low speeds (seen 2026-12-14: Qwen3-30B-A3B with part of its experts on the CPU, about 50 tokens a second where
+/// Linux on the same machine gave 73). `None` where the setting is another, cannot be read, or on other systems.
+/// Windows 11's "power mode" slider is a separate setting, which `powercfg` does not report, and is not read here.
+/// DECISION (the owner, 2026-12-14): the note says what the setting is and what it does, not how to change it: a
+/// how-to may lead people to change a setting without thinking, and goes out of date when Windows moves it.
+pub fn power_note() -> Option<String> {
+    #[cfg(windows)]
+    {
+        let answer = std::process::Command::new("powercfg").arg("/getactivescheme").output().ok()?;
+        if names_power_saver(&String::from_utf8_lossy(&answer.stdout)) {
+            return Some(
+                "Windows' power plan is Power saver: the CPU runs slower, which matters most when part of a model \
+                 runs on the CPU"
+                    .to_string(),
+            );
+        }
+        None
+    }
+    #[cfg(not(windows))]
+    None
+}
+
 /// Runs `tensrun devices`, returning the report to print.
 pub fn run() -> String {
     let mut out = String::new();
@@ -55,5 +88,23 @@ pub fn run() -> String {
         );
     }
     let _ = writeln!(out, "\n{}", gpu_note());
+    if let Some(note) = power_note() {
+        let _ = writeln!(out, "{note}.");
+    }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// powercfg's answer, in English and in another language: the plan is known by its identity, not its name.
+    #[test]
+    fn the_power_saver_plan_is_known_by_its_identity() {
+        let english = "Power Scheme GUID: a1841308-3541-4fab-bc81-f71556f20b4a  (Power saver)";
+        let german = "GUID des Energieschemas: A1841308-3541-4FAB-BC81-F71556F20B4A  (Energiesparmodus)";
+        let balanced = "Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced)";
+        assert!(names_power_saver(english) && names_power_saver(german));
+        assert!(!names_power_saver(balanced) && !names_power_saver(""));
+    }
 }

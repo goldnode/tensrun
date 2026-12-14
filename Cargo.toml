@@ -1,6 +1,6 @@
 [package]
 name = "tensrun"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.99"
 description = "Run AI models on your own machine: chat in the terminal, answer scripts, or serve the OpenAI-compatible API."
@@ -25,7 +25,8 @@ cuda = ["tenslib/cuda", "tensmem/cuda", "tensserve/cuda"]
 
 [dependencies]
 # Command-line parsing. The derive form keeps each option's help text next to its field.
-clap = { version = "4", features = ["derive"] }
+# wrap_help: help wrapped to the terminal's width, each option's text under itself.
+clap = { version = "4", features = ["derive", "wrap_help"] }
 # Ctrl-C while the model is replying stops the reply instead of the program.
 # DECISION (2026-12-12): 3.4, before 3.5 took the objc2 crates on macOS, whose own licence note says it is unclear
 # whether distributing them (derived from Apple's SDKs) is allowed; 3.4 uses nix and windows-sys only, so the macOS
@@ -40,15 +41,15 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # The LLM library and the memory layer. tensmem's version must be the one tenslib names, or a clean build resolves
 # two copies.
-tenslib = { version = "0.1.0", features = ["hub"] }
-tensmem = { version = "0.11.1" }
+tenslib = { version = "0.1.1", features = ["hub"] }
+tensmem = { version = "0.11.2" }
 # Finds models by name in the Hugging Face cache and other stores, and keeps tags on them (src/models.rs).
 tenstag = { version = "0.12.1" }
 # The OpenAI-compatible API: its types and client (`chat --api`, `run --api`, `--keep`), and the server behind
 # `tensrun serve`. tensserve names tenslib too: tensrun's must be the same version, or a clean build resolves two
 # copies.
 tensapi = { version = "0.7.3" }
-tensserve = { version = "0.1.0" }
+tensserve = { version = "0.1.1" }
 
 # The names of the private sockets of models kept loaded (src/keep.rs).
 sha2 = "0.10"
