@@ -846,6 +846,8 @@ fn serving_gpu(device: &str) -> Option<tensmem::DeviceId> {
         tenslib::session::DeviceChoice::Cpu => None,
         tenslib::session::DeviceChoice::Auto => gpus.first().copied(),
         tenslib::session::DeviceChoice::Cuda(n) => gpus.into_iter().find(|id| id.to_string() == format!("cuda:{n}")),
+        // A Mac's GPU uses the Mac's own memory: the CPU's free memory is the one to count.
+        tenslib::session::DeviceChoice::Metal => None,
     }
 }
 

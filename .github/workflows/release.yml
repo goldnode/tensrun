@@ -15,7 +15,8 @@
 #
 # Each platform is built once, by maturin into a wheel (on Linux in a manylinux container, so that the binary runs on
 # old glibc too), and the archive takes the binary out of that wheel; the wheel itself is not published. macOS is built without the
-# `cuda` feature (no NVIDIA GPUs there). The Intel macOS build is made on Apple silicon and run under Rosetta.
+# `cuda` feature (no NVIDIA GPUs there); the Apple silicon build with `metal` (its GPU), the Intel one without (Intel
+# Macs stay on the CPU). The Intel macOS build is made on Apple silicon and run under Rosetta.
 name: release
 on:
   push:
@@ -56,7 +57,7 @@ jobs:
             deb: arm64
             nfpm: Linux_arm64
             nfpm_sha256: a9a75213763783b7669719e505474c748c5ad7dc66591a195619deb50f85c2f4
-          - { os: macos-latest, target: aarch64, key: darwin-arm64, features: "--no-default-features", run: native }
+          - { os: macos-latest, target: aarch64, key: darwin-arm64, features: "--no-default-features --features metal", run: native }
           - { os: macos-latest, target: x86_64, key: darwin-x64, features: "--no-default-features", run: rosetta }
           - { os: windows-latest, target: x64, key: win32-x64, features: "", run: native }
     runs-on: ${{ matrix.os }}

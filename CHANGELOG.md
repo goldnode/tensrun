@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.0
+
+- **Apple GPUs.** On a Mac with Apple silicon, tensrun runs models on the Mac's GPU: the macOS download for Apple
+  silicon is built for it, and `chat`, `run` and `serve` use the GPU without being asked (`--device auto`;
+  `--device metal` asks for it, `--device cpu` keeps to the CPU). Dense models, mixtures of experts and the other
+  families run their whole pass there; in the exact mode replies are the CPU's, to the last bit. Intel Macs keep to
+  the CPU. To build it yourself: `cargo build --release --no-default-features --features metal`.
+- **Less GPU memory for Gemma 3 and Gemma 4.** Their sliding-window layers keep only the tokens they can see in GPU
+  memory, rather than the whole context: about 1 GB less for Gemma 4 12B at the default 8,192-token context (Q4_K_M:
+  8.9 to 7.9 GiB in use), so larger models and longer contexts fit the same card. Replies are unchanged.
+- THIRD-PARTY-LICENSES.txt covers every build's crates, the macOS build's for Apple GPUs included.
+- Built on tenslib 0.2.0 and tensserve 0.1.2 (was 0.1.1 and 0.1.1).
+
 ## 0.2.0
 
 - **Nothing from your chats is kept on disk unless you turn learning on.** One switch, `learn`, covers both kinds of

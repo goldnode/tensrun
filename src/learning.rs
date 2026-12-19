@@ -204,7 +204,10 @@ mod tests {
     fn temp(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("tensrun-learning-{}-{name}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        dir.join("config.toml")
+        // A file left by an earlier run with the same process id (Windows reuses them soon) would answer for the test.
+        let config = dir.join("config.toml");
+        let _ = std::fs::remove_file(&config);
+        config
     }
 
     /// The flags decide; then the file; then the question, at a terminal alone; else off.

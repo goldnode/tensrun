@@ -7,7 +7,8 @@
 //! data be passed on) ask that their notices go with copies, compiled ones included, so the binaries go out with this
 //! file: the GitHub Releases' archives, the wheels on PyPI, the npm packages.
 //!
-//! Which crates: those `cargo metadata` reaches from this one through normal dependencies, for any platform. Build
+//! Which crates: those `cargo metadata` reaches from this one through normal dependencies, for any platform and with
+//! every feature (the macOS download for Apple silicon is built with `metal`, the others with `cuda`). Build
 //! dependencies and procedural macros are left out, since they run while compiling and leave no code in the binary.
 //! Of a crate under a choice of licences the MIT text is taken where it has one (it names the copyright holders, and
 //! is short), and a NOTICE file is added where a crate has one. A test, so that it runs wherever `cargo test` does,
@@ -29,9 +30,38 @@ fn repository_licence(repository: &str) -> Option<&'static str> {
         "https://github.com/microsoft/windows-rs" => Some(WINDOWS_RS_MIT),
         // clipboard-win's LICENSE (the Boost Software License, as the crate says; from its master branch, 2026-12-13).
         "https://github.com/DoumanAsh/clipboard-win" => Some(CLIPBOARD_WIN_BSL),
+        // objc2's LICENSE-MIT.txt, for block2, dispatch2 and the objc2 crates of the Apple GPU build (each MIT, or MIT
+        // among others; from its main branch, 2026-12-19).
+        "https://github.com/madsmtm/objc2" => Some(OBJC2_MIT),
         _ => None,
     }
 }
+
+const OBJC2_MIT: &str = "Copyright 2026 Mads Marquart
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the \"Software\"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.";
 
 const CLIPBOARD_WIN_BSL: &str = "Boost Software License - Version 1.0 - August 17th, 2003
 
@@ -83,7 +113,7 @@ fn text() -> String {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_string());
     let out = std::process::Command::new(cargo)
-        .args(["metadata", "--format-version", "1", "--locked"])
+        .args(["metadata", "--format-version", "1", "--locked", "--all-features"])
         .current_dir(root)
         .output()
         .expect("cargo metadata runs");

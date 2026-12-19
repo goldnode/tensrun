@@ -16,8 +16,9 @@ cargo install tensrun
 
 `cargo install` builds it from source ([Rust](https://rustup.rs) needed). The
 [GitHub Releases](https://github.com/goldnode/tensrun/releases) have it built for Linux (x86-64 and ARM), macOS (Apple
-silicon and Intel) and Windows, as archives to unpack and run, and for Linux as `.deb` and `.rpm` packages too. All of
-them have NVIDIA GPU support where NVIDIA's driver is there (nothing else to install).
+silicon and Intel) and Windows, as archives to unpack and run, and for Linux as `.deb` and `.rpm` packages too. The
+Linux and Windows builds have NVIDIA GPU support where NVIDIA's driver is there, and the macOS build for Apple silicon
+uses the Mac's GPU (nothing else to install for either).
 
 On Debian, Ubuntu, Fedora, RHEL and its clones, and openSUSE, [packages.goldnode.org](https://packages.goldnode.org/)
 has the same packages in signed repositories, so that tensrun is updated with the rest of the system: once the
@@ -77,8 +78,9 @@ and GPU, the other ways considered and their predicted speeds. Ctrl-C stops a re
 speed dim, so that the replies stand out. `--color never` (or the NO_COLOR environment variable) turns colour off,
 `--color always` keeps it when the output goes elsewhere.
 
-**GPU.** With an NVIDIA GPU, `chat` uses it without being asked (`--device auto`). `--device cpu`
-keeps to the CPU, `--device cuda:N` asks for a particular GPU and fails if it cannot be used, and
+**GPU.** With an NVIDIA GPU, or on a Mac with Apple silicon, `chat` uses it without being asked (`--device auto`).
+`--device cpu` keeps to the CPU, `--device cuda:N` (or `--device metal` on a Mac) asks for a GPU and fails if it
+cannot be used, and
 `tensrun devices` lists what there is. In the exact mode (`--mode exact`) replies are the same on every device, to
 the last bit of every logit. A model that fits runs entirely on the GPU. A mixture-of-experts model too large for it
 keeps some of its experts on the CPU and runs everything else on the GPU. Any other model too large
@@ -549,12 +551,13 @@ be read, with a warning. By default such a file is refused.
   Inkling-2-Mini's directory too, with its NVFP4 and MXFP8 experts, and the FP8 directories of DeepSeek-V4, V4.1
   and GLM-5.3-Flash. Not yet: audio, other quantised checkpoints (bitsandbytes, GPTQ, AWQ), and the directories of
   Qwen4 and Qwen3.8-Flash-Next (GGUF files only, as tenslib's docs/models.md lists).
-- **A GPU** needs an NVIDIA RTX 20 series card or later and an NVIDIA driver from 525.60 (December 2022) or later.
+- **A GPU** needs an NVIDIA RTX 20 series card or later and an NVIDIA driver from 525.60 (December 2022) or later,
+  or a Mac with Apple silicon.
 
 ## Alternatives
 
 [llama.cpp](https://github.com/ggml-org/llama.cpp) is the most widely used program for running GGUF files, on more
-kinds of hardware than tensrun (Metal, Vulkan, ROCm). tensrun reads the same files and the same model caches, takes
+kinds of hardware than tensrun (Vulkan, ROCm). tensrun reads the same files and the same model caches, takes
 the same file for a Hugging Face repository name as its `-hf` option does, and its server takes the same extra request
 fields (`json_schema`, `grammar`, sampling options). [Ollama](https://ollama.com) and [LM Studio](https://lmstudio.ai)
 keep their own stores of models, which tensrun reads too. For serving many users on large GPUs,
@@ -586,11 +589,12 @@ to 7.5 times Hugging Face transformers'.
 ```bash
 cargo build --release                         # with NVIDIA GPU support
 cargo build --release --no-default-features   # without: no GPU code is compiled
+cargo build --release --no-default-features --features metal   # on a Mac with Apple silicon: its GPU
 ```
 
 It needs Rust 1.99 or later; in this directory rustup takes the version `rust-toolchain.toml` names. GPU
-support needs nothing extra to build: no CUDA toolkit and no GPU. The program finds the NVIDIA
-driver when it runs, and on a machine without one it uses the CPU.
+support needs nothing extra to build: no CUDA toolkit, Xcode or GPU. The program finds the NVIDIA
+driver (or the Mac's GPU) when it runs, and on a machine without one it uses the CPU.
 
 ## A note on model files
 

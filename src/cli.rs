@@ -167,11 +167,11 @@ pub struct SessionArgs {
     #[arg(long)]
     pub download: bool,
 
-    /// Where to run: auto, cpu or cuda:N
+    /// Where to run: auto, cpu, cuda:N or metal
     ///
-    /// Where to run: `auto` (an NVIDIA GPU if there is one, else the CPU), `cpu`, or `cuda:N` for a
-    /// particular GPU (`tensrun devices` lists them). In the exact mode replies are the same on every
-    /// device.
+    /// Where to run: `auto` (the GPU this program drives if there is one, else the CPU), `cpu`, `cuda:N` for a
+    /// particular NVIDIA GPU (`tensrun devices` lists them), or `metal` for a Mac's GPU (a build for Apple GPUs). In
+    /// the exact mode replies are the same on every device.
     #[arg(long, default_value = "auto")]
     pub device: String,
 
