@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.1
+
+- **A fix for mixtures of experts larger than the GPU.** In 0.3.0 such a model (for example Gemma 4 26B's Q4_K_M on a
+  16 GB card) could run out of GPU memory on a long prompt, of about 650 tokens or more, and the reply then went on on
+  the CPU, many times more slowly. Loading measured how fast weights copy to the GPU and left the measurement's copy in
+  GPU memory, unaccounted for; it is now given back. Generation there is a little faster too (75.8 to 79.3 tokens a
+  second on that file).
+- If the GPU runs out of memory part-way through a reply (another program took some), the call is tried once more on
+  the GPU before tensrun moves to the CPU.
+- Built on tenslib 0.2.1 and tensserve 0.1.3.
+
 ## 0.3.0
 
 - **Apple GPUs.** On a Mac with Apple silicon, tensrun runs models on the Mac's GPU: the macOS download for Apple
