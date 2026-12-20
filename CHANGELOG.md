@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.0
+
+- **Faster prompts for files with Q4_1 and Q5_1 weights** in the fast mode (the default), on the CPU, NVIDIA GPUs and
+  Apple GPUs. Gemma 4 26B's files have them: its prompts on an RTX 5060 Ti are 7 to 9% faster. Generation is
+  unchanged.
+- **Faster long prompts on mixtures of experts larger than the GPU, for Gemma 4**: the experts kept in CPU memory are
+  copied to the GPU for a prompt, as other mixtures' are. Gemma 4 26B Q4_K_M on a 16 GB card: a 459-token prompt went
+  from 1,056 to 1,175 tokens a second (323 to 588 in the exact mode).
+- **Gemma 4 12B** (`gemma-4-12B-it`) runs from its Hugging Face directory, as the other Gemma 4 sizes do.
+- **DFlash2 draft models** with `--draft` (Muse Glimmer 1.5's, published beside it): several tokens drafted in one
+  pass.
+- Built on tenslib 0.3.0 and tensserve 0.2.0.
+
 ## 0.3.1
 
 - **A fix for mixtures of experts larger than the GPU.** In 0.3.0 such a model (for example Gemma 4 26B's Q4_K_M on a

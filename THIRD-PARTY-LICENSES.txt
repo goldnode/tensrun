@@ -3812,7 +3812,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ====================================================================================================
-tenschat 0.4.4
+tenschat 0.5.0
 licence: MIT OR Apache-2.0
 https://github.com/tenslib/tenschat
 ====================================================================================================
@@ -3925,7 +3925,7 @@ SOFTWARE.
   forms in `src/wire/known.rs` and the templates of the tests were written for this library.
 
 ====================================================================================================
-tensformats 0.3.5
+tensformats 0.4.0
 licence: MIT OR Apache-2.0
 https://github.com/tenslib/tensformats
 ====================================================================================================
@@ -4073,7 +4073,7 @@ SOFTWARE.
 ```
 
 ====================================================================================================
-tenslib 0.2.1
+tenslib 0.3.0
 licence: MIT OR Apache-2.0
 https://github.com/tenslib/tenslib
 ====================================================================================================
@@ -4161,7 +4161,7 @@ a directory gives the hyperparameters transformers would. The code is this libra
 files it follows. The Apache License 2.0 is in LICENSE-APACHE.
 
 ====================================================================================================
-tensmath 0.1.4
+tensmath 0.2.0
 licence: MIT OR Apache-2.0
 https://github.com/tensmath/tensmath
 ====================================================================================================
@@ -4231,7 +4231,7 @@ The decoders in `src/quant/` and the fast products in `src/packing.rs` and `src/
 compute what ggml and llama.cpp compute for the same bytes.
 
 ====================================================================================================
-tensmath-cuda 0.2.9
+tensmath-cuda 0.3.0
 licence: MIT OR Apache-2.0
 https://github.com/tensmath/tensmath-cuda
 ====================================================================================================
@@ -4301,7 +4301,7 @@ The decoders in `src/quant/` and the fast products in `src/packing.rs` and `src/
 compute what ggml and llama.cpp compute for the same bytes.
 
 ====================================================================================================
-tensmath-metal 0.1.0
+tensmath-metal 0.2.0
 licence: MIT OR Apache-2.0
 https://github.com/tensmath/tensmath-metal
 ====================================================================================================
@@ -4372,7 +4372,7 @@ The decoders and fast products in `kernels/` are written here, to compute what t
 and llama.cpp compute) for the same bytes.
 
 ====================================================================================================
-tensmem 0.11.3
+tensmem 0.12.0
 licence: MIT OR Apache-2.0
 https://github.com/tenslib/tensmem
 ====================================================================================================
@@ -4400,7 +4400,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ====================================================================================================
-tensserve 0.1.3
+tensserve 0.2.0
 licence: MIT OR Apache-2.0
 https://github.com/tenslib/tensserve
 ====================================================================================================
@@ -4456,7 +4456,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ====================================================================================================
-tenstok 0.3.5
+tenstok 0.4.0
 licence: MIT OR Apache-2.0
 https://github.com/tenslib/tenstok
 ====================================================================================================
