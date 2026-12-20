@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.5.0
+
+- **Faster generation on mixtures of experts larger than an NVIDIA GPU.** Part of the GPU's memory now holds the
+  experts a reply is using, from the blocks whose experts are in CPU memory; the CPU computes only the others, and
+  an expert it computes takes the place on the GPU of the one unused longest. A long prompt still copies to the GPU
+  the experts it lacks, and no others. On an RTX 5060 Ti (16 GB), fast mode, tokens a second without and with:
+  Qwen3-30B-A3B Q4_K_M 78 to 143, Qwen3.5-35B-A3B Q4_K_M 62 to 93, Qwen4-35B-A3B Q3_K_XL 65 to 80, Gemma 4 26B
+  Q4_K_M 84 to 114 and Q8_0 28 to 71. Prompts are between 4% faster and 11% slower (Qwen3.5-35B-A3B, 504 tokens:
+  561 to 497; its 3,864-token prompt 891 to 915). The exact mode's replies are the same as before; in the fast mode
+  a reply can depend on which experts the GPU held when it began. `--expert-store off` leaves it out,
+  `--expert-store <GiB>` sets its memory. Not for models whose experts have biases or scales of their own
+  (gpt-oss), which run as before.
+- **qwen4exp and inkling2_loop models reply on the GPU again with default settings**: 0.4.0 gave them the fast
+  mode's 8-bit cache, which their GPU passes do not read, and every reply on the GPU failed ("keeps its keys and
+  values in F16 only").
+- Built on tenslib 0.4.0 and tensserve 0.3.0.
+
 ## 0.4.0
 
 - **Faster prompts for files with Q4_1 and Q5_1 weights** in the fast mode (the default), on the CPU, NVIDIA GPUs and

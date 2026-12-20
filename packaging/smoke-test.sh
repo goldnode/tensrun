@@ -42,7 +42,15 @@ else
     if command -v dnf > /dev/null 2>&1; then
         dnf install -y "$pkg"
     elif command -v zypper > /dev/null 2>&1; then
-        zypper --non-interactive install --allow-unsigned-rpm "$pkg"
+        # zypper exits 106 when it installed the package but skipped a repository it could not refresh (a mirror
+        # caught mid-sync: tensrun 0.4.0's release, openSUSE Tumbleweed); the package's install is what is checked.
+        status=0
+        zypper --non-interactive install --allow-unsigned-rpm "$pkg" || status=$?
+        case $status in
+            0) ;;
+            106) rpm -q tensrun > /dev/null || fail "zypper skipped a repository and tensrun is not installed" ;;
+            *) fail "zypper exited $status" ;;
+        esac
     else
         fail "no apt-get, dnf or zypper here"
     fi

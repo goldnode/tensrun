@@ -140,6 +140,16 @@ impl Opener {
             Some(gib) => return Err(format!("--gpu-memory {gib} is not an amount of memory")),
             None => None,
         };
+        let expert_store = match args.expert_store.as_str() {
+            "auto" => tenslib::session::ExpertStore::Auto,
+            "off" => tenslib::session::ExpertStore::Off,
+            gib => match gib.parse::<f64>() {
+                Ok(gib) if gib.is_finite() && gib >= 0.0 => {
+                    tenslib::session::ExpertStore::Bytes((gib * (1u64 << 30) as f64) as u64)
+                }
+                _ => return Err(format!("--expert-store {gib} is not auto, off or an amount of memory in GiB")),
+            },
+        };
         let learn = crate::learning::decide(args);
         let options = SessionOptions {
             read: read_options(&args.read),
@@ -154,6 +164,7 @@ impl Opener {
             picture_sizes: None,
             device,
             gpu_weight_bytes,
+            expert_store,
             precision: match args.mode.as_str() {
                 "fp4" => tenslib::model::Precision::Fast,
                 mode => mode.parse::<tenslib::model::Precision>().map_err(|e| e.to_string())?,

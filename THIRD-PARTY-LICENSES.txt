@@ -4073,7 +4073,7 @@ SOFTWARE.
 ```
 
 ====================================================================================================
-tenslib 0.3.0
+tenslib 0.4.0
 licence: MIT OR Apache-2.0
 https://github.com/tenslib/tenslib
 ====================================================================================================
@@ -4231,7 +4231,7 @@ The decoders in `src/quant/` and the fast products in `src/packing.rs` and `src/
 compute what ggml and llama.cpp compute for the same bytes.
 
 ====================================================================================================
-tensmath-cuda 0.3.0
+tensmath-cuda 0.3.1
 licence: MIT OR Apache-2.0
 https://github.com/tensmath/tensmath-cuda
 ====================================================================================================
@@ -4400,7 +4400,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ====================================================================================================
-tensserve 0.2.0
+tensserve 0.3.0
 licence: MIT OR Apache-2.0
 https://github.com/tenslib/tensserve
 ====================================================================================================

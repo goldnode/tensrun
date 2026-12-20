@@ -193,6 +193,17 @@ pub struct SessionArgs {
     #[arg(long, value_name = "GIB")]
     pub gpu_memory: Option<f64>,
 
+    /// GPU memory for the experts in use, for a mixture of experts larger than the GPU: auto, off, or GiB
+    ///
+    /// A mixture of experts too large for an NVIDIA GPU keeps some of its experts in CPU memory, where the CPU
+    /// computes them. With `auto` (the default) tensrun keeps the experts a reply is using on the GPU, in memory
+    /// taken from the rest of the model, where it predicts that to be faster: replies are faster, and the model
+    /// takes more CPU memory. `off` keeps whole parts of the model on the GPU instead; a number is that much GPU
+    /// memory for the experts in use, in GiB. In the fast mode a reply can then depend on what was said before it;
+    /// the exact mode's replies are the same either way.
+    #[arg(long, value_name = "auto|off|GIB", default_value = "auto")]
+    pub expert_store: String,
+
     /// A smaller model of the same family that proposes tokens (speculative decoding)
     ///
     /// A smaller model of the same family (the same vocabulary) that proposes a few tokens at a time for the
@@ -456,6 +467,10 @@ pub struct EncoderArgs {
     #[arg(long, value_name = "GIB")]
     pub gpu_memory: Option<f64>,
 
+    /// GPU memory for the experts in use: `auto`, `off` or GiB, as for chat (`tensrun chat --help`).
+    #[arg(long, value_name = "auto|off|GIB", default_value = "auto")]
+    pub expert_store: String,
+
     /// CPU threads to compute with. Default: half the logical CPUs, rounded up.
     #[arg(long)]
     pub threads: Option<usize>,
@@ -490,6 +505,7 @@ impl EncoderArgs {
         session.device = self.device.clone();
         session.mode = self.mode.clone();
         session.gpu_memory = self.gpu_memory;
+        session.expert_store = self.expert_store.clone();
         session.threads = self.threads;
         session.threads_batch = self.threads_batch;
         session.ctx = self.ctx;

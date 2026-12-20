@@ -83,7 +83,13 @@ speed dim, so that the replies stand out. `--color never` (or the NO_COLOR envir
 cannot be used, and
 `tensrun devices` lists what there is. In the exact mode (`--mode exact`) replies are the same on every device, to
 the last bit of every logit. A model that fits runs entirely on the GPU. A mixture-of-experts model too large for it
-keeps some of its experts on the CPU and runs everything else on the GPU. Any other model too large
+keeps some of its experts on the CPU and runs everything else on the GPU. On an NVIDIA GPU, part of the memory is
+then kept for the experts a reply is using, from the blocks whose experts are in CPU memory: a token uses a few of
+each block's experts and mostly the ones the tokens before it used, so the GPU computes most of them and the CPU the
+rest (Qwen3-30B-A3B Q4_K_M on a 16 GB card generates at 143 tokens a second so, against 78 without).
+`--expert-store off` leaves that out, and `--expert-store <GiB>` sets the memory for it. In the fast mode the CPU and
+the GPU round an expert's result differently, so a reply can depend on which experts the GPU held when it began;
+the exact mode's replies do not. Any other model too large
 keeps what does not fit in CPU memory and runs everything else on the GPU: those weights are copied to the
 GPU for each prompt, which keeps prompts nearly as fast as a model that fits, and computed by the CPU when
 generating, which is slower. Only when its cache does not fit on the GPU either is a model split with the

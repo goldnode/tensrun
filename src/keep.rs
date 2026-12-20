@@ -131,6 +131,8 @@ fn session_flags(args: &SessionArgs) -> Vec<String> {
         }
     };
     add("--gpu-memory", args.gpu_memory.map(|g| g.to_string()));
+    // Passed only where given: the server then takes the same default.
+    add("--expert-store", Some(args.expert_store.clone()).filter(|v| v != "auto"));
     // A draft given by its path is named from the root; one given by a name is resolved by the server, downloaded
     // there where this run may download.
     add("--draft", args.draft.as_deref().map(given));
