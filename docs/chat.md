@@ -61,8 +61,9 @@ the GPU round an expert's result differently, so a reply can depend on which exp
 the exact mode's replies do not. Any other model too large
 keeps what does not fit in CPU memory and runs everything else on the GPU: those weights are copied to the
 GPU for each prompt, which keeps prompts nearly as fast as a model that fits, and computed by the CPU when
-generating, which is slower. Only when its cache does not fit on the GPU either is a model split with the
-rest of the work on the CPU, more slowly still. `--gpu-memory <GiB>` sets a lower limit.
+generating, which is slower. A long prompt is read block by block then, so that what is copied crosses to the GPU once
+for all of it, whichever kind of model it is. Only when its cache does not fit on the GPU either is a model split with
+the rest of the work on the CPU, more slowly still. `--gpu-memory <GiB>` sets a lower limit.
 
 ## Reasoning
 

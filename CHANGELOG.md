@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.5.1
+
+- **Long prompts are read 1.5 to 3.5 times as fast by most models that do not fit on an NVIDIA GPU.** What stays in CPU
+  memory is now copied to the GPU once for a long prompt, not once for each part of it. On an RTX 5060 Ti (Linux, fast
+  mode), prompts of 3,482 tokens, tokens a second before and after: Gemma 4 26B with the free memory of an 8 GB card
+  869 to 2,135, of a 12 GB card 1,186 to 2,377, of a 16 GB card 1,641 to 2,535; Qwen3-30B-A3B (2,673 tokens) 426 to
+  1,513 with `--gpu-memory 8`. Dense models that do not fit gain too (Llama-3.1-8B, 2,613 tokens, with
+  `--gpu-memory 3`: 1,806 to 2,852). Generation is as fast as before, and so are short prompts, except that the first
+  one after a long one takes about 0.08 s longer. The exact mode's replies are unchanged; a fast-mode reply can differ
+  where little GPU memory is free. Not for Qwen4, Inkling-2 and Nemotron models yet. `TENSLIB_BY_BLOCK=0` in the
+  environment turns it off.
+- **Ctrl-C stops the reading of a long prompt sooner** for those models.
+- The README starts with a one-line install for each system; what it said about options, scripts, the server, models
+  and speeds is in `docs/`.
+- Built on tenslib 0.4.1.
+
 ## 0.5.0
 
 - **Faster generation on mixtures of experts larger than an NVIDIA GPU.** Part of the GPU's memory now holds the
