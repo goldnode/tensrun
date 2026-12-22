@@ -14,9 +14,22 @@ start.
 
 ## Install
 
+One line downloads the latest release, checks it and installs it. Run it again whenever you want to update. The scripts
+are short if you would like to read them first: [Windows](https://tensrun.org/install.ps1),
+[macOS and Linux](https://tensrun.org/install.sh).
+
 ### Windows
 
-Open PowerShell and paste:
+Paste into PowerShell:
+
+```powershell
+irm https://tensrun.org/install.ps1 | iex
+```
+
+<details>
+<summary>Or do it manually</summary>
+
+In PowerShell:
 
 ```powershell
 Invoke-WebRequest https://github.com/goldnode/tensrun/releases/download/v0.5.0/tensrun-0.5.0-win32-x64.zip -OutFile tensrun.zip
@@ -32,11 +45,20 @@ You can also download the `win32-x64.zip` file from the
 [latest release](https://github.com/goldnode/tensrun/releases/latest) and unpack it yourself. tensrun is not signed
 yet, so Windows may show a warning the first time you open a copy downloaded with a browser.
 
+</details>
+
 ### macOS
 
-Open Terminal and paste the lines for your Mac.
+Paste into Terminal:
 
-Apple silicon (M1 and later):
+```bash
+curl -fsSL https://tensrun.org/install.sh | sh
+```
+
+<details>
+<summary>Or do it manually</summary>
+
+In Terminal. Apple silicon (M1 and later):
 
 ```bash
 curl -L https://github.com/goldnode/tensrun/releases/download/v0.5.0/tensrun-0.5.0-darwin-arm64.tar.gz | tar xz
@@ -54,7 +76,18 @@ sudo mv tensrun-0.5.0-darwin-x64/tensrun /usr/local/bin/
 tensrun devices
 ```
 
+</details>
+
 ### Linux
+
+Paste into a terminal:
+
+```bash
+curl -fsSL https://tensrun.org/install.sh | sh
+```
+
+<details>
+<summary>Or use apt, dnf or zypper, to update it with the rest of your system</summary>
 
 **Debian and Ubuntu** (updated with the rest of your system):
 
@@ -72,7 +105,12 @@ sudo apt install tensrun
 [packages.goldnode.org](https://packages.goldnode.org/) shows for your system, then `sudo dnf install tensrun` or
 `sudo zypper install tensrun`.
 
-**Any other Linux:** unpack the archive.
+</details>
+
+<details>
+<summary>Or do it manually</summary>
+
+Unpack the archive:
 
 ```bash
 curl -L https://github.com/goldnode/tensrun/releases/download/v0.5.0/tensrun-0.5.0-linux-x64.tar.gz | tar xz
@@ -81,6 +119,8 @@ tensrun devices
 ```
 
 On a 64-bit ARM machine, use `linux-arm64` in place of `linux-x64`.
+
+</details>
 
 ### With Cargo
 
