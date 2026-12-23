@@ -1,6 +1,6 @@
 [package]
 name = "tensrun"
-version = "0.5.1"
+version = "0.5.2"
 edition = "2024"
 rust-version = "1.99"
 description = "Run AI models on your own machine: chat in the terminal, answer scripts, or serve the OpenAI-compatible API."
@@ -44,7 +44,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # The LLM library and the memory layer. tensmem's version must be the one tenslib names, or a clean build resolves
 # two copies.
-tenslib = { version = "0.4.1", features = ["hub"] }
+tenslib = { version = "0.4.2", features = ["hub"] }
 tensmem = { version = "0.12.0" }
 # Finds models by name in the Hugging Face cache and other stores, and keeps tags on them (src/models.rs).
 tenstag = { version = "0.12.1" }

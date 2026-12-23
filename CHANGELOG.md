@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.2
+
+- **Fixed: 0.5.1 could read a long prompt more slowly than 0.5.0** with a model much too large for an NVIDIA GPU
+  (Gemma 4 26B Q4_K_M with 7 GB free: 249 tokens a second against 411). The faster way of reading, new in 0.5.1, is now
+  used only where it pays: in 61 combinations of model and free memory, 50 are 1.2 to 4.7 times as fast as before it
+  and none is slower. In a few cases with little room, 0.5.1's gain is given up.
+- **Fixed: a long prompt could move to the CPU while the GPU still had memory to give** (Qwen3.5-35B-A3B Q4_K_M with
+  11 GB free: 54 tokens a second in 0.5.0, now about 470).
+- **Fixed: an error in place of a reply** where another program took the last of the GPU's memory just before the first
+  message.
+- **`tensrun devices` lists the Mac's GPU** in the build for Apple silicon. `chat` used it before too; the list said
+  that there was only the CPU.
+- Built on tenslib 0.4.2.
+
 ## 0.5.1
 
 - **Long prompts are read 1.5 to 3.5 times as fast by most models that do not fit on an NVIDIA GPU.** What stays in CPU
