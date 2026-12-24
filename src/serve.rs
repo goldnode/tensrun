@@ -646,6 +646,24 @@ impl Backend for Gate {
         self.answer(&request.model, Endpoint::Text, |b| b.complete(request, event))
     }
 
+    fn chat_while(
+        &self,
+        request: &ChatRequest,
+        wanted: &(dyn Fn() -> bool + Sync),
+        event: &mut dyn FnMut(Piece) -> bool,
+    ) -> Result<Reply, Failure> {
+        self.answer(&request.model, Endpoint::Text, |b| b.chat_while(request, wanted, event))
+    }
+
+    fn complete_while(
+        &self,
+        request: &CompletionRequest,
+        wanted: &(dyn Fn() -> bool + Sync),
+        event: &mut dyn FnMut(&str) -> bool,
+    ) -> Result<Completed, Failure> {
+        self.answer(&request.model, Endpoint::Text, |b| b.complete_while(request, wanted, event))
+    }
+
     fn embed(&self, request: &EmbeddingRequest) -> Result<EmbeddingResponse, Failure> {
         self.answer(&request.model, Endpoint::Embeddings, |b| b.embed(request))
     }

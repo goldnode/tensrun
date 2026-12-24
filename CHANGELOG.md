@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.0
+
+- **Long prompts are read faster by mixture-of-experts models too large for an NVIDIA GPU**, at many sizes of GPU memory
+  where 0.5.1's faster way of reading had no room. In a chat on an RTX 5060 Ti, tokens a second before and after: Qwen4-35B-A3B
+  with 7 GB free 224 to 817, Gemma 4 26B Q4_K_M with 8 GB free 458 to 1,369 and with 12 GB free 757 to 1,892. To make the
+  room, less memory is kept for the experts in use, and replies are written up to 12% more slowly (most often under 5%).
+  `--expert-store` with a size of your own keeps it all for them.
+- **A chat with Qwen4 no longer reads the whole conversation again every turn.**
+- **`tensrun serve` stops reading a long prompt when the program that sent it has gone**, so the next request does not wait
+  for it.
+- In the fast mode a reply can differ from 0.5.2's where a long prompt is read in other parts. The exact mode's are the same.
+
 ## 0.5.2
 
 - **Fixed: 0.5.1 could read a long prompt more slowly than 0.5.0** with a model much too large for an NVIDIA GPU
