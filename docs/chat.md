@@ -1,17 +1,13 @@
 # Chatting: options, GPU use and speed
 
-Part of the guide to [tensrun](../README.md). `tensrun chat --help` lists every option.
+Part of the guide to [tensrun](../README.md).
+
+You don't need any of this to have a chat. It's here for when you want to change something, or you're curious about what
+tensrun is doing.
 
 ## The basics
 
-A `<model>` is a .gguf file or a Hugging Face model directory, or a name (see [Finding and downloading models](models.md)),
-given with `-m` (`--model`) to every command that takes one. `tensrun chat` without `-m` lists the models on this
-machine to choose from: type a number, or words to narrow the list. A name that matches several models gives the
-same choice among them.
-
-`inspect` reads GGUF files, safetensors files and Hugging Face model directories; `devices` lists the CPU and the
-NVIDIA GPUs, with their memory (and, in a container with a memory limit, that limit and what is available within
-it). For example:
+Pick a model with `-m`, or leave it out and choose from a list:
 
 ```text
 $ tensrun chat -m qwen2.5-0.5b-instruct-q4_k_m.gguf --system "Be brief."
@@ -23,83 +19,100 @@ Paris
 [23 prompt tokens 2599.5/s, 1 generated 396.2/s, context 24/8192]
 ```
 
-While a model loads, a line shows how far it has got and where the weights are going (`Loading ... into GPU memory
-(cuda:0): 45%`); weights that stay in CPU memory are read in from the file then, rather than during the first
-reply. `-q` (`--quiet`) shows only the replies, warnings and errors: no loading line, model summary, speed line or
-download progress.
+A model can be a .gguf file, a Hugging Face model folder, or just a name
+([Finding and downloading models](models.md) explains names). If a name matches several models, you get a list of those
+to choose from.
 
-`tensrun chat --help` lists the options: context size, threads, sampling (`--temp`, `--top-k`, `--top-p`, `--min-p`,
-`--typical-p`, `--top-n-sigma`, `--dynatemp-range`, `--mirostat`, `--repeat-penalty`, `--seed`), a system prompt, a
-replacement chat template and a reply length limit. Sampling options you leave out take the model file's recommended
-values, then the defaults that go with its format. At the prompt, `/help` lists the commands (`/reset`, `/system`, `/params`,
-`/model`, `/models`, `/memory`, `/plan`, `/save`, `/load`, `/exit`). `/model` shows what the model is: its file,
-architecture, size, number format and context; `/model <name>` changes to another model, keeping the conversation,
-and `/models [words]` lists the models to change to. `/memory` shows where memory goes: the weights and the cache on
-the GPU or in CPU memory, the draft model's, what tensrun holds on the GPU and what is free there, and the CPU
-memory available (within a container's limit, when there is one). `/plan` shows how the model was placed between CPU
-and GPU, the other ways considered and their predicted speeds. Ctrl-C stops a reply.
+Press Ctrl-C to stop a reply. These work while you chat:
 
-## Colour
+| Command | What it does |
+|---|---|
+| `/help` | lists all the commands |
+| `/reset` | starts a new conversation |
+| `/system <text>` | sets the system prompt, and starts a new conversation |
+| `/params` | shows the model and sampling settings |
+| `/model` | shows which model you're using, and `/model <name>` swaps to another and keeps the conversation |
+| `/models` | lists models you can swap to, and `/models <words>` narrows the list |
+| `/memory` | shows where the model's memory has gone |
+| `/plan` | shows how the model was shared between your processor and graphics card, and what else was considered |
+| `/save <file>`, `/load <file>` | saves a conversation (its text) and picks it up again |
+| `/exit` | leaves |
 
-On a terminal, warnings are yellow, errors red, and the lines about the model, its loading and its
-speed dim, so that the replies stand out. `--color never` (or the NO_COLOR environment variable) turns colour off,
-`--color always` keeps it when the output goes elsewhere.
+`tensrun chat --help` lists every option: how much text the model can remember (`--ctx`), sampling (`--temp`, `--top-k`,
+`--top-p` and more), a system prompt, a limit on reply length, and so on. For anything you don't set, tensrun uses what the
+model's makers recommend, if the file says.
 
-## GPU
+Want less on screen? `-q` shows only the replies, warnings and errors. `--color never` turns the colours off.
 
-With an NVIDIA GPU, or on a Mac with Apple silicon, `chat` uses it without being asked (`--device auto`).
-`--device cpu` keeps to the CPU, `--device cuda:N` (or `--device metal` on a Mac) asks for a GPU and fails if it
-cannot be used, and
-`tensrun devices` lists what there is. In the exact mode (`--mode exact`) replies are the same on every device, to
-the last bit of every logit. A model that fits runs entirely on the GPU. A mixture-of-experts model too large for it
-keeps some of its experts on the CPU and runs everything else on the GPU. On an NVIDIA GPU, part of the memory is
-then kept for the experts a reply is using, from the blocks whose experts are in CPU memory: a token uses a few of
-each block's experts and mostly the ones the tokens before it used, so the GPU computes most of them and the CPU the
-rest (Qwen3-30B-A3B Q4_K_M on a 16 GB card generates at 143 tokens a second so, against 78 without).
-`--expert-store off` leaves that out, and `--expert-store <GiB>` sets the memory for it. In the fast mode the CPU and
-the GPU round an expert's result differently, so a reply can depend on which experts the GPU held when it began;
-the exact mode's replies do not. Any other model too large
-keeps what does not fit in CPU memory and runs everything else on the GPU: those weights are copied to the
-GPU for each prompt, which keeps prompts nearly as fast as a model that fits, and computed by the CPU when
-generating, which is slower. A long prompt is read block by block then, so that what is copied crosses to the GPU once
-for all of it, whichever kind of model it is. Only when its cache does not fit on the GPU either is a model split with
-the rest of the work on the CPU, more slowly still. `--gpu-memory <GiB>` sets a lower limit.
+## Your graphics card
 
-## Reasoning
+You don't normally need to set anything. If you have an NVIDIA card or an Apple silicon Mac, tensrun uses it.
 
-Models that reason before answering (Qwen3's `<think>` blocks, gpt-oss's analysis channel,
-K2-Horizon's `<ifm|think>` blocks, which its prompt opens) are shown with the reasoning dimmed and the markers left
-out; without colour (the output not a terminal, or colour off), the reply is written as the model wrote it.
+- **The model fits on your card:** all of it runs there. This is the fastest.
+- **It doesn't fit:** the rest goes in your computer's memory. It still works, just slower.
+- **It's a mixture-of-experts (MoE) model:** these cope best with not fitting, because each word only uses a small part of
+  the model.
 
-## Modes
+If you want to choose for yourself:
 
-`--mode fast` is the default. `--mode exact` computes every matrix product exactly in float32, in one
-defined order: the reply does not depend on the device, and the numbers follow the model's own definition as closely
-as float32 allows. `--mode fast` rounds the input of each product to 8-bit integers per small block before
-multiplying, and on a GPU (RTX 30 series or later) rounds a prompt's attention to half precision. That makes prompts
-faster on the CPU (1.4 to 2.3 times) and on a GPU (3 to 9 times, on an RTX 30 series card or later), and generation
-faster on a GPU (1.04 to 1.23 times, measured on 20 models); on the CPU generation is limited by how fast memory
-delivers the weights, in either mode. It changes the numbers a little: the logits move by about 0.2 to 1.2 on most
-models. In the fast mode a reply can differ between devices and from the exact mode, usually from the point where
-two next words were almost equally likely. Choose fast for speed, exact
-for reproducible results or for checking a model.
+| Option | What it does |
+|---|---|
+| `--device cpu` | use the processor only |
+| `--device cuda:0` | use this NVIDIA card, and stop if it can't be used |
+| `--device metal` | the same for a Mac |
+| `--gpu-memory <GiB>` | use no more than this much of the card's memory |
 
-`--mode fp4` is the fast mode with prompts read in 4 bits, for model files whose weights are NVFP4 or MXFP4, on an
-RTX 50 series GPU. Products of those weights in a call of 32 tokens or more (reading a prompt), the experts of a
-mixture included, round their input to the same 4-bit format and run on the GPU's 4-bit tensor cores; generating,
-and checking drafts, stays at 8 bits. On an RTX 5060 Ti, Llama-3.1-8B in NVFP4 reads prompts at 6,099 tokens a
-second, against 2,377 in the fast mode, and gpt-oss-20b (MXFP4 experts) at 6,256 against 4,842. It moves the numbers
-further than the fast mode: after a prompt of 1,024 tokens read so, the next-token distributions of a reply differ
-from the exact mode's by a KL divergence of 0.0015 on average on Llama-3.1-8B (the fast mode: 0.0002) and 0.051 on
-gpt-oss-20b (the fast mode: 0.036), and its results are not the same on other hardware. Everything else is the fast
-mode: other weights, tensors the file marks to keep 8 bits, and any other GPU, where tensrun says when the model
-loads that the mode is off.
+`tensrun devices` lists what you have.
 
-## The KV cache at 8 bits
+### How a model that doesn't fit is shared out
 
-In the fast mode tensrun stores the attention's keys and values at 8 bits (Q8_0) by default,
-in about half the memory of 16 bits, so that twice the context fits beside the model, and long conversations slow
-down less. Llama-3.1-8B Q4_K_M on a 16 GB card, tokens per second generated after a prompt of each length:
+What doesn't fit stays in your computer's memory. While it reads your prompt, tensrun copies those parts to the card as it
+needs them, once for the whole prompt, so long prompts stay fairly quick. While it writes a reply, your processor works
+those parts out instead, and that is where it slows down.
+
+With an MoE model on an NVIDIA card, tensrun also sets some of the card's memory aside for the experts it's using. A word
+mostly needs the same experts as the words before it, so the card ends up doing most of the work. On a 16 GB card,
+Qwen3-30B-A3B writes 143 tokens a second this way, against 78 without. `--expert-store off` turns that off, and
+`--expert-store <GiB>` sets how much memory it gets.
+
+## Fast mode and exact mode
+
+**Fast mode is the default, and it's what you want for chatting.** It rounds some numbers on the way through, which makes a
+big difference to how fast a prompt is read: 3 to 9 times faster on an RTX 30 series card or later, and 1.4 to 2.3 times on
+a processor. Writing is up to 1.23 times faster on a graphics card.
+
+**Exact mode (`--mode exact`) gives the same reply on any device, down to the last bit.** It's there for testing, for
+comparing models, and for when you need a result you can repeat.
+
+The rounding changes the model's scores a little (by about 0.2 to 1.2 on most models). You'd rarely notice, but where two
+words were almost equally likely, fast mode may pick the other one. So a reply in fast mode can differ between two
+computers.
+
+### 4-bit prompts on an RTX 50 series card
+
+Some model files store their weights as NVFP4 or MXFP4. On an RTX 50 series card, `--mode fp4` reads prompts for those in
+4 bits, which is a lot faster:
+
+| | Fast mode | `--mode fp4` |
+|---|---|---|
+| Llama-3.1-8B (NVFP4) | 2,377 tokens a second | 6,099 |
+| gpt-oss-20b (MXFP4) | 4,842 | 6,256 |
+
+(Reading a prompt on an RTX 5060 Ti.) It rounds harder than fast mode, so replies drift further from the exact ones. For the
+curious: the KL divergence from exact mode is 0.0015 against 0.0002 on Llama-3.1-8B, and 0.051 against 0.036 on
+gpt-oss-20b. Writing the reply is the same as in fast mode. If the mode can't be used with your model or card, tensrun says
+so when it loads.
+
+## Models that think first
+
+Some models reason before they answer. That part is shown dimmed, so the answer stands out. If the output isn't going to a
+terminal, or colours are off, you get the reply exactly as the model wrote it.
+
+## Long conversations
+
+The model keeps notes on everything said so far (the KV cache), and those take up memory. In fast mode tensrun stores them in
+8 bits rather than 16, so about twice as much conversation fits, and long chats slow down less. This is Llama-3.1-8B Q4_K_M on
+a 16 GB card, in tokens a second written after a prompt of each length:
 
 | context | F16 cache | Q8_0 (the default) | Q4_0 |
 |---|---|---|---|
@@ -108,78 +121,64 @@ down less. Llama-3.1-8B Q4_K_M on a 16 GB card, tokens per second generated afte
 | 32,000 | 42.1 | 50.7 | 58.3 |
 | 64,000 | 28.7 | 37.1 | 45.1 |
 
-The cache is rotated before it is quantised (a Hadamard transform that spreads each head's outliers over its block),
-which keeps the loss small: on the same model the next-token probabilities move by a KL divergence of 0.0005 with
-Q8_0 and 0.004 with Q4_0 after 16,000 tokens (a Q4_K_M file of the model moves them by about 0.09). `--cache-type-k
-f16 --cache-type-v f16` gives the 16-bit cache, `q4_0` a quarter of its memory. The exact mode keeps 16 bits, and so
-does a model that does not run wholly on the GPU, or whose heads do not suit the quantised blocks; so do embeddings
-and scores, whose vectors are the model's own. With a context too long for a 16-bit cache beside the model, the
-quantised one keeps everything on the GPU: Llama-3.1-8B with a context of 131,072 tokens and an 11,000-token prompt
-ran at 4.1 tokens/s with F16 (only its matrix products on the GPU) and 55 with Q8_0.
+The numbers are shuffled before they're rounded (a Hadamard transform, if you want to look it up), which keeps the loss
+small. After 16,000 tokens it moves the model's next-word probabilities by a KL divergence of 0.0005 with Q8_0 and 0.004 with
+Q4_0. Using a Q4_K_M file in the first place moves them by about 0.09.
 
-## Draft tables
-
-A model has phrasings of its own that it uses again and again. A draft table lists, for runs of 2
-to 8 tokens, what the model most often wrote next, learnt from its own replies; tensrun proposes from it where prompt
-lookup has nothing, and the model checks every proposal in one pass. Llama-3.1-8B and Llama-3.2-1B generate 1.19 times
-as fast with their tables (82.6 to 97.9 tokens a second for the 8B; how-to answers 1.25, writing 1.08). A table is a
-file of tens of MB that comes with a model: in the GGUF file's metadata (other programs load the file as usual and
-ignore it), beside it as `<model name>.tdt`, or as `draft-table.tdt` in a Hugging Face directory. `--draft-table FILE`
-names one, `--draft-table off` uses none. One table serves every quantisation of a model, and its directory: a table
-from Llama-3.2-1B Q4_K_M's replies gave its BF16 weights the same 1.20. In the fast mode only; the exact mode gains
-too little from it.
+To choose for yourself, use `--cache-type-k` and `--cache-type-v` with `f16`, `q8_0` or `q4_0`. Exact mode always uses 16
+bits. So do models that don't run wholly on the card, and a few whose shape doesn't suit it.
 
 ## Learning from your chats: off unless you turn it on
 
-tensrun can learn from your chats to answer faster later.
-**Nothing from your chats is kept on disk unless you turn learning on.** The first time you chat at a terminal,
-tensrun asks whether to, and keeps your answer in its config file (`~/.config/tensrun/config.toml`, or
-`%APPDATA%\tensrun\config.toml` on Windows: `learn = true` or `learn = false`). `--learn` or `--no-learn` decides for one
-run, whatever the file says. A script, a server, or anything not at a terminal is not asked, and does not learn
-unless the file or a flag says so.
+**Nothing from your chats is kept on disk unless you say so.** The first time you chat, tensrun asks if it may learn from
+your chats to answer faster, and remembers your answer. Scripts and servers aren't asked, and don't learn unless you tell
+them to.
 
-With learning on, tensrun keeps two things, on this computer and readable by you alone:
+`--learn` or `--no-learn` decides for one run. To change your mind for good, edit `learn = true` or `learn = false` in the
+config file: `~/.config/tensrun/config.toml`, or `%APPDATA%\tensrun\config.toml` on Windows.
 
-- **Long prompts it has seen twice.** A beginning of 1,000 tokens or more (an agent's instructions, a document asked
-  about again) is kept in `~/.cache/tensrun/prompts` (`$XDG_CACHE_HOME/tensrun/prompts` where that is set;
-  `%LOCALAPPDATA%\tensrun\prompts` on Windows), and a later run that begins the same way starts from it instead of
-  reading it again: `tensrun run` with the same 2,700-token instructions took 2.4 s, then 1.6 s from the third run (6.0
-  and 1.9 s in the exact mode, the same reply). The files hold your prompts in the model's own form; they take at
-  most `--prompt-cache-disk` GiB (10), the least recently used going first. The exact mode's reply is the same either
-  way; the fast mode's can differ a little, as it does wherever a prompt is read in parts. Not for models with a
-  recurrent state (Qwen 3.5, LFM2), pictures, or an MTP head.
-- **The phrases each model writes to you.** A draft table for each model, built from its own replies to you, so that
-  it gets quicker at the kind of thing you ask for: Llama-3.1-8B, after answering 150 questions, generated new answers
-  1.08 times as fast; after 600, 1.12 times (83.9 to 94.0 tokens a second; code 1.19 times). After each reply,
-  tensrun notes which token followed each run of 2 to 8 tokens in it; it proposes from runs it has seen at least
-  twice, where nothing else proposes, and the model checks every proposal, so the reply is the model's own. (In the
-  fast mode, any drafting can change a reply now and then: the GPU adds up a check of several tokens in another order
-  than one token, and where two words are nearly equally likely the other can win. The exact mode does not propose
-  from tables.) The tables are in `~/.cache/tensrun/draft-tables/` (`%LOCALAPPDATA%\tensrun\draft-tables\` on
-  Windows), one for each model, below about 40 MB each. They hold token numbers and hashes of runs of them, no text as
-  written, but they are a summary of what the model wrote to you: treat them as you would your chat history.
+If you say yes, it keeps two things. Both stay on your computer, where only your account can read them.
 
-`tensrun cache` says whether learning is on, what is kept and where; `tensrun cache clear` removes it all. Turning
-learning off stops tensrun using and adding to what is kept; `tensrun cache clear` removes it. (tensrun 0.1.0 kept long
-prompts on disk without asking; a later version leaves what it kept where it is, unused, and says so when it asks.)
+**Long prompts it has seen twice.** If you often start with the same long text, such as a document or a set of
+instructions, tensrun keeps its notes on it and doesn't have to read it again. With a 2,700-token set of instructions,
+`tensrun run` went from 2.4 seconds to 1.6 from the third time on.
 
-## Prompts read once in a server
+- It only does this for 1,000 tokens or more.
+- They're kept in `~/.cache/tensrun/prompts` (`%LOCALAPPDATA%\tensrun\prompts` on Windows).
+- They use up to 10 GiB, oldest out first. `--prompt-cache-disk` changes that.
+- It doesn't work with Qwen 3.5, LFM2 and others that keep a running state, or with pictures.
 
-A server (`tensrun serve`, and the one `--keep` starts) keeps the conversations a
-model moves on from in the computer's memory, never on disk (`--prompt-cache`, 4 GiB a model), and starts a request
-from the one it begins as: two conversations with 2,800-token instructions in turn, Llama-3.1-8B, read their prompts in
-30 ms instead of 860 from the second round. They go when the server stops.
+**Phrases each model uses with you.** tensrun notes which words tend to follow which in a model's replies to you, and uses
+that to guess ahead. After 600 questions, Llama-3.1-8B wrote new answers 1.12 times as fast, and code 1.19 times.
 
-## Prompt lookup
+- The model checks every guess, so the reply is still its own.
+- They're kept in `~/.cache/tensrun/draft-tables/` (`%LOCALAPPDATA%\tensrun\draft-tables\` on Windows), under about 40 MB
+  for each model.
+- There's no readable text in them, but they do sum up what the model wrote to you, so treat them like your chat history.
 
-By default tensrun looks back through the conversation for the last place where the reply's
-latest three or four tokens appeared, and proposes the tokens that followed there for the model to check, several in one
-step, the way a draft model's are checked (below). The reply is the same, token for token in the exact mode; only the
-speed changes. Where a reply repeats what is already in the conversation (returning code or text with a few changes,
-quoting, rewriting) it is two to three times as fast; elsewhere it proposes little and costs next to nothing.
-`--lookup N` sets the most tokens proposed at a time (14 by default), `--lookup 0` turns it off, and a draft model
-proposes instead where there is one. On a mid-range RTX 50 series GPU (16 GB), in tokens per second, alone and with
-lookup:
+`tensrun cache` shows what is kept and where, and `tensrun cache clear` deletes all of it. Turning learning off stops
+tensrun using what it kept, but doesn't delete it.
+
+(Version 0.1.0 kept long prompts without asking. Later versions leave those files alone, and tell you about them when they
+ask.)
+
+## Making replies faster: guessing ahead
+
+The slow part of writing a reply is that the model works out one token (a word, or part of one) at a time. If something can
+guess the next few, the model can check them all in one go, which takes about as long as working out one. Wrong guesses are
+thrown away.
+
+**You get the same reply with or without guessing**, just sooner. The one exception is an MoE model in fast mode, where it can
+change now and then.
+
+There are several ways to guess. The first is always on, and the rest are there to try.
+
+### From the conversation itself
+
+tensrun looks back for the last place the same few words came up, and guesses that what followed will follow again. It costs
+next to nothing, and it's great for things like "here's my code, change this name", where most of the reply is a copy.
+
+In tokens a second, without and with it, on an RTX 5060 Ti:
 
 | model | mode | a 300-token essay | returning a 50-line module with one name changed |
 |---|---|---|---|
@@ -188,30 +187,13 @@ lookup:
 | Qwen3.5-0.8B Q4_K_M | exact | 377 / 367 | 396 / 905 |
 | Qwen3.5-0.8B Q4_K_M | fast | 410 / 408 | 434 / 1,331 |
 
-It is not used, with a warning, where several tokens' check costs more than it saves: the exact mode with a model
-partly on the CPU, and a mixture of experts not wholly on the GPU.
+`--lookup 0` turns it off, and `--lookup N` sets how many tokens it guesses at a time (14 if you don't say). It turns itself
+off, and tells you, when checking guesses would cost more than it saves. That's exact mode with a model that isn't wholly on
+the card, and MoE models that aren't wholly on the card.
 
-## The model's own MTP block
+### With a smaller model
 
-Some Qwen 3.5, 3.6 and Qwen4 files keep a multi-token-prediction block (files
-converted from the publisher's directory, or published with "MTP" in their name). `--mtp` drafts with it, three tokens
-at a time by default (`--mtp N` for N): no second file, the same reply.
-Where the block comes as a file of its own beside the model (unsloth's `MTP/mtp-Qwen4-35B-A3B-Q8_0.gguf`), give that
-file as `--draft`. On Qwen3.5-4B Q8_0 in the fast mode (on the GPU above) generation goes from about 79 to 91-140 tokens
-per second, depending on the reply; on very small models a step costs too little for it to pay. It needs the GPU, is
-not used where some of a mixture's experts are on the CPU (the check of several tokens then costs more than it
-saves), and a draft model (`--draft`) proposes instead where there is one. `tensrun run -v` shows how many drafted tokens were kept.
-
-## A draft model
-
-`--draft <model>` names a small model of the same family (the same vocabulary), which proposes a
-few tokens at a time (`--draft-max`, 3 by default) for the model to check in one step: speculative decoding. The
-reply is the one the model gives alone, token for token, with any sampling settings: each token is still drawn from
-the model's own probabilities, in the same order, and a proposal is kept only where it is what was drawn. Only the
-speed changes. (In the fast mode, a model larger than the GPU has less room beside its draft, so a few more of its
-weights are computed by the CPU, which rounds differently: its reply can differ from the reply without a draft
-unless both runs are given the same `--gpu-memory`.) It pays where the model is slow to step and the draft is good
-at guessing it, for example:
+`--draft <model>` uses a small model from the same family to guess for a bigger one:
 
 <!-- speed:tensrun drafts -->
 (Measured 2026-11-17 on a mid-range RTX 50 series GPU (16 GB) and an 8-core 10th-generation Intel desktop CPU; 300-token essays, greedy; tokens per second.)
@@ -225,36 +207,63 @@ at guessing it, for example:
 | qwen2.5-32b-instruct-q4_k_m | qwen2.5-0.5b-instruct-q4_k_m | fast | 3.7 | 5.7 |
 <!-- speed:end -->
 
-It is not used, with a warning that says why, where it would be slower or cannot work: a draft of more than a
-quarter of the model's size, a mixture-of-experts model whose experts do not all fit on the GPU, the exact mode
-with a model too large for the GPU, Qwen3.5 and LFM2 models running on the CPU, a draft with another
-vocabulary, or a draft that does not fit wholly on the GPU.
+It works best when the big model is slow and the small one is good at guessing it. `--draft-max` sets how many tokens it
+guesses at a time (3 if you don't say).
 
-## A Gemma 4 assistant
+tensrun won't use a draft model where it would be slower or can't work, and tells you why. That's when:
 
-Google publishes small assistant models for Gemma 4 (`google/gemma-4-E2B-it-assistant`
-and others, as `gemma4-assistant` GGUF files, some shipped in a model's repository as "MTP" files). Give one as the
-draft, `--draft <assistant file>`, to a Gemma 4 model: it reads the model's own cache instead of keeping one, and
-proposes `--draft-max` tokens at a time. On gemma-4-E2B-it in the fast mode, `--draft-max 1` or `2` takes generation
-from about 131 to 164 tokens per second on the GPU above; in
-the exact mode this small model is slower with it. The reply is the same either way.
+- the draft is more than a quarter of the model's size, has a different vocabulary, or doesn't fit wholly on the card
+- the model is an MoE that doesn't fit wholly on the card
+- you're in exact mode with a model too big for the card
+- it's a Qwen3.5 or LFM2 model running on the processor
 
-## A DSpark draft
+One oddity: a draft model takes up room on the card, so slightly less of a model that doesn't fit will be on it. In fast mode
+that can change the reply. Give both runs the same `--gpu-memory` if you want to compare them.
 
-Inkling-2-Mini is published with a DSpark draft model (`dspark-Inkling-2-Mini-*.gguf`, the
-`dflash` architecture). Give it as the draft, `--draft <dspark file>`, to an Inkling-2 model on the GPU: it reads the
-model's hidden states of every position and proposes `--draft-max` tokens (7 at most) in one pass. About six in ten of
-three proposals are kept, and the reply is the model's own; it is not faster with this model, whose check of several
-tokens costs more than it saves: on the GPU above in the fast mode generation goes from 64 to between 53 and 58
-tokens per second (a file small enough to be wholly on the GPU). It is used in the fast mode only, and not in the
-exact mode. The other `dflash` drafts (DFlash,
-DFlash2) are refused.
+### With the model's own guesser (MTP)
 
-## What it is doing
+Some Qwen 3.5, 3.6 and Qwen4 files come with a part made for guessing ahead. `--mtp` uses it, and `--mtp N` sets how many
+tokens it guesses. If it comes as a separate file (such as `mtp-Qwen4-35B-A3B-Q8_0.gguf`), give that to `--draft` instead.
 
-`-v` says what tensrun decided (where the model runs and how much of it went where, the
-context, and every automatic recovery), `-vv` why (the free memory it found, the sizes, the speeds it predicted for
-each way of splitting a model), `-vvv` step by step. Without it tensrun prints warnings only: one line when it
-recovers from something in a way that changes how the model runs. `--log-level` (off, error, warn, info, debug,
-trace) or the `TENSRUN_LOG` environment variable choose the level by name. The messages go to standard error. `-q`
-says less than the default (above).
+On an RTX 5060 Ti, Qwen3.5-4B Q8_0 goes from about 79 tokens a second to between 91 and 140, depending on the reply. It needs
+a graphics card, and isn't used when some of an MoE model's experts are in your computer's memory. It isn't worth it on very
+small models.
+
+### With a Gemma 4 assistant
+
+Google makes small helper models for Gemma 4, such as `google/gemma-4-E2B-it-assistant`. Give one to `--draft`. With
+`--draft-max 1` or `2`, gemma-4-E2B-it goes from about 131 tokens a second to 164 on an RTX 5060 Ti. It's slower in exact
+mode, so don't use it there.
+
+### With a draft table
+
+A draft table is a list of phrases a model often uses, made ahead of time from its own replies. It's a file of a few tens of
+MB. Llama-3.1-8B writes 1.19 times as fast with one (82.6 to 97.9 tokens a second).
+
+If your model comes with one, tensrun uses it by itself. It can be inside the GGUF file, or beside it as
+`<model name>.tdt`, or as `draft-table.tdt` in a Hugging Face folder. `--draft-table FILE` picks one and `--draft-table off`
+uses none. One table works for every size of the same model. They're for fast mode only.
+
+### With a DSpark draft
+
+Inkling-2-Mini comes with one of these (`dspark-Inkling-2-Mini-*.gguf`). You can give it to `--draft`, but it isn't worth it
+with this model yet: it's a bit slower (64 tokens a second down to between 53 and 58), as checking the guesses costs more than
+it saves. It works in fast mode on a graphics card.
+
+## Chats kept ready in a server
+
+`tensrun serve`, and the server `--keep` starts, remember the conversations a model has moved on from, so going back to one is
+quick. With two conversations that each start with 2,800 tokens of instructions, Llama-3.1-8B was ready in 30 ms instead of
+860. This is kept in memory, never on disk, and goes when the server stops. `--prompt-cache` sets how much it may use (4 GiB
+for each model).
+
+## Seeing what it's doing
+
+| Option | What you see |
+|---|---|
+| (none) | only warnings |
+| `-v` | what tensrun decided: where the model went, and anything it had to work around |
+| `-vv` | why: the memory it found, the sizes, and the speeds it expected |
+| `-vvv` | every step |
+
+`--log-level` or the `TENSRUN_LOG` environment variable do the same by name: off, error, warn, info, debug or trace.

@@ -1,8 +1,7 @@
 # tensrun
 
-Run AI models on your own computer. Chat in the terminal, use them in scripts, or serve them to other programs
-through the OpenAI-compatible API. tensrun is one program that loads the model itself, with nothing else to install or
-start.
+Run AI models on your own computer. Chat in the terminal, use them in scripts, or let your other programs use them
+through an OpenAI-style API. It's one program that loads the model itself, so there's nothing else to install or start.
 
 - Works on **Windows, Linux and macOS**.
 - Uses an **NVIDIA GPU** (Windows and Linux) or **Apple silicon** (Mac) by itself, and the processor where there is
@@ -10,12 +9,23 @@ start.
 - Runs models **larger than your graphics card**, with the rest in system memory.
 - **Private.** Models run on your computer, and nothing from your chats is kept on disk unless you turn learning on.
 
+## Why this exists
+
+I started this to learn the maths behind LLMs, all of it, from pre-training (on tiny datasets, just to see what happens)
+through to running them. Writing the code was how I made sense of it, and it grew into this.
+
+It's a spare time project, and the purpose of continuing to develop it is continuing to learn. So although AI helps more
+these days, trying to keep hold of how everything works is still the most important aim, as that was the whole point.
+
+If something's broken, slow or confusing on your machine, please
+[open an issue](https://github.com/goldnode/tensrun/issues). I only have a few computers to test on, so it really helps.
+
 **Install on:** [Windows](#windows) | [macOS](#macos) | [Linux](#linux) | [with Cargo](#with-cargo)
 
 ## Install
 
 One line downloads the latest release, checks it and installs it. Run it again whenever you want to update. The scripts
-are short if you would like to read them first: [Windows](https://tensrun.org/install.ps1),
+are short if you'd like to read them first: [Windows](https://tensrun.org/install.ps1),
 [macOS and Linux](https://tensrun.org/install.sh).
 
 ### Windows
@@ -142,7 +152,7 @@ tensrun chat -m goldnode/gemma-4-E4B-it-gnde-GGUF:Q4_K_M --download
 
 Type a message and press Enter. `/help` lists the commands, and `/exit` leaves.
 
-That model suits a graphics card with 6 GB or more. For others:
+That one suits a graphics card with 6 GB or more. For others, try:
 
 | Your GPU | Model | Download |
 |---|---|---|
@@ -152,8 +162,8 @@ That model suits a graphics card with 6 GB or more. For others:
 | 16 GB or more | `goldnode/gemma-4-26B-A4B-it-gnde-GGUF:IQ4_XS` | 13.4 GB |
 
 Any GGUF model on [Hugging Face](https://huggingface.co/models?library=gguf) of a
-[supported family](https://github.com/goldnode/tensrun/blob/main/docs/models.md#what-it-runs) works the same way. Models you already have from Ollama, LM Studio or
-the Hugging Face cache are found too: `tensrun chat` on its own lists them to choose from.
+[supported family](https://github.com/goldnode/tensrun/blob/main/docs/models.md#what-it-runs) works the same way. It also finds models you already have from Ollama, LM Studio or
+the Hugging Face cache: just run `tensrun chat` and pick one from the list.
 
 ## Commands
 
@@ -177,9 +187,9 @@ the Hugging Face cache are found too: `tensrun chat` on its own lists them to ch
 - **Windows** (64-bit Intel or AMD), **Linux** (64-bit Intel, AMD or ARM) or **macOS** (Apple silicon or Intel).
 - For an NVIDIA GPU: an RTX 20 series card or later, with a driver from 525.60 (December 2022) or later. CUDA does
   not need to be installed.
-- Enough memory for the model, about the size of its file, in the graphics card and system memory together.
+- Enough memory for the model: about the size of its file, counting the graphics card and system memory together.
 
-## The guide
+## More detail
 
 - [Chatting: options, GPU use and speed](https://github.com/goldnode/tensrun/blob/main/docs/chat.md): the fast and exact modes, models larger than the GPU,
   draft models, and learning from your chats.
@@ -190,14 +200,14 @@ the Hugging Face cache are found too: `tensrun chat` on its own lists them to ch
 
 ## Your chats stay yours
 
-The first time you chat, tensrun asks whether it may learn from your chats to answer faster. If you say no, or it
-cannot ask, nothing from them is kept on disk. If you say yes, what it learns stays on your computer, and
-`tensrun cache clear` removes it. [What is kept, and where](https://github.com/goldnode/tensrun/blob/main/docs/chat.md#learning-from-your-chats-off-unless-you-turn-it-on).
+The first time you chat, tensrun asks if it may learn from your chats, which helps it answer faster. Say no and nothing
+from them is kept on disk. Say yes and what it learns stays on your computer, and `tensrun cache clear` wipes it whenever
+you like. [What is kept, and where](https://github.com/goldnode/tensrun/blob/main/docs/chat.md#learning-from-your-chats-off-unless-you-turn-it-on).
 
-## A note on model files
+## One thing to watch out for
 
-Do not change or delete a model file while tensrun is using it. tensrun reads model files in place instead of copying
-them, so it may crash if one changes.
+Try not to change or delete a model file while tensrun is using it, as it may crash. It reads the file where it is
+rather than making a copy.
 
 ## Building from source
 
@@ -207,9 +217,11 @@ cargo build --release --no-default-features   # without any GPU support
 cargo build --release --no-default-features --features metal   # on a Mac with Apple silicon
 ```
 
-It needs Rust 1.99 or later, and nothing extra for GPU support. `make check` runs the checks, and the comment standard
-is in [COMMENTING.md](https://github.com/goldnode/tensrun/blob/main/COMMENTING.md). tensrun is the command-line program of the
-[tenslib](https://github.com/tenslib/tenslib) libraries.
+You'll need Rust 1.99 or later, and nothing extra for GPU support. `make check` runs the tests, and
+[COMMENTING.md](https://github.com/goldnode/tensrun/blob/main/COMMENTING.md) says how the code is commented.
+
+Most of the work happens in [tenslib](https://github.com/tenslib/tenslib), a set of Rust libraries you can use in your own
+programs. If you're curious about the maths, that's the place to look.
 
 ## Licence
 

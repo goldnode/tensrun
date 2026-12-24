@@ -2,57 +2,50 @@
 
 Part of the guide to [tensrun](../README.md).
 
-## Finding and downloading models
+## Choosing a model
 
-`--model` (on every command that reads a model: `chat`, `run`, `serve`, `embed`, `rerank` and `inspect`; and
-`--draft`) takes a path, or a name of a model on this machine:
+`tensrun models` lists the models you already have. It looks in the places other programs keep them (the Hugging Face cache,
+llama.cpp, LM Studio and Ollama), so there may be some already.
 
-- an id that `tensrun models` lists, such as `Qwen/Qwen3-0.6B-GGUF:Q8_0` or `ollama:qwen3:0.6b`;
-- a few words of one, every word matching: `tensrun chat -m "qwen3 0.6 q8"` (more than one match lists them);
-- a nickname from the configuration file (below);
-- a Hugging Face repository, `org/name` or `org/name:QUANT`, optionally `@revision` (a branch, a tag or a
-  commit): the GGUF file with that quantization (Q4_K_M, then Q8_0, when none is given), or the repository's model
-  directory. A copy already downloaded is used as it is, without asking the Hub, so a model on this machine opens
-  at once and without a network; otherwise the Hub is asked which file the name means. `tensrun pull` always asks
-  the Hub, and brings a copy up to date when the repository has moved on.
+Anywhere you'd give a model, `-m` takes any of these:
 
-A repository that is not on this machine is downloaded by `tensrun pull -m org/name[:QUANT]`, or by `--download` on
-`chat`, `run`, `serve`, `embed` and `rerank`. A name of a few words never downloads anything. Downloads go to the
-Hugging Face cache (`~/.cache/huggingface/hub`, or HF_HOME, HF_HUB_CACHE), which huggingface-cli, transformers and other
-local tools share: what one of them downloaded the others use without downloading again. Every file is checked against
-the identity the Hub gives (the SHA-256 of a large file, git's blob id of a small one), and an interrupted download
-resumes. HF_TOKEN (or `hf auth login`) gives a token for gated models; HF_HUB_OFFLINE=1 keeps tensrun off the network.
-The downloads are tenslib's (its `hub` module), written in the cache's layout as huggingface_hub writes it.
+- **A few words:** `-m "qwen3 0.6 q8"`. If they match more than one model, you get a list.
+- **A name from the list:** `-m Qwen/Qwen3-0.6B-GGUF:Q8_0`, or `-m ollama:qwen3:0.6b`.
+- **A file or folder:** `-m ~/models/my-model.gguf`.
+- **A Hugging Face repository:** `-m org/name`, or `-m org/name:Q4_K_M` to choose the size. If you don't choose, it takes
+  Q4_K_M, or Q8_0 if there isn't one. You can add `@revision` for a particular branch, tag or commit.
+- **A nickname of your own:** see below.
 
-`tensrun models` looks in the Hugging Face cache, the LLAMA_CACHE folder (else `~/.cache/llama.cpp`, with the names
-older downloads there were made under), LM Studio's models folder (wherever LM Studio's settings put it), Ollama's
-store (OLLAMA_MODELS, ~/.ollama/models), and any directories you add; `tensrun models -v` shows where it looked and
-why. Ollama's safetensors models are listed but cannot be opened. A GGUF model split into parts opens by its first
-part (`...-00001-of-00003.gguf`, the others found beside it by name), and Ollama's split models, whose parts are
-unnamed blobs, open with their parts in the manifest's order.
+If you already have a copy, tensrun uses it as it is and doesn't go online.
 
-What tensrun writes: the Hugging Face cache (downloads), the tags (below), the configuration file (when you ask),
-the sockets and logs of the servers `--keep` starts ([Keeping the model loaded](scripts-and-server.md)), the conversations `/save` writes where you say, and,
-while a Hugging Face directory whose experts are stored one tensor each is open, the stacked experts in
-`~/.cache/tenslib` (deleted files, their space given back when the model closes). Nothing else.
+## Downloading one
 
-**Your own folders of models:**
-
-```text
-tensrun models --add /data/models       read this folder too (GGUF files, model directories, Hugging Face caches)
-tensrun models --remove /data/models    stop reading it
-tensrun models --defaults off           read only your own folders, not the places above (on: read them again)
-tensrun models -v                       the places read: which are built in, which were added, by whom and when
+```bash
+tensrun pull -m org/name:Q4_K_M
 ```
 
-These change `~/.config/tenstag/config.toml` (TENSTAG_CONFIG names another file), which every program using tenstag
-reads; the rest of the file, comments included, is kept as you wrote it. A folder added this way is recorded as
-added by tensrun, with the date. Removing a folder that another program added, or that you wrote in by hand, asks
-first (`-y` answers yes). The records are tenstag's own, so every program using it reads them. You can also edit
-the file yourself, or name folders in TENSTAG_PATH (`:`-separated) for one run:
+Or add `--download` to `chat`, `run`, `serve`, `embed` or `rerank`, to download it and carry straight on. tensrun never
+downloads anything unless you use one of those, and a few words on their own never start a download.
+
+- Every file is checked once it's down, and a download that gets cut off carries on where it stopped.
+- They go in the Hugging Face cache (`~/.cache/huggingface/hub`), which other tools share, so nothing gets downloaded twice.
+- Running `tensrun pull` again fetches a newer version, if there is one.
+- Some models need you to accept terms first. Do that on their page, then set `HF_TOKEN` or run `hf auth login`.
+- `HF_HUB_OFFLINE=1` keeps tensrun off the internet.
+
+## Your own folders and nicknames
+
+```text
+tensrun models --add /data/models       look in this folder too
+tensrun models --remove /data/models    stop looking there
+tensrun models --defaults off           look only in your own folders (on: look everywhere again)
+tensrun models -v                       show everywhere it looks, and why
+```
+
+These are kept in `~/.config/tenstag/config.toml`, which you can also edit yourself. That's where nicknames go:
 
 ```toml
-defaults = true                      # also look in the built-in places
+defaults = true                      # also look in the usual places
 
 [[location]]
 path = "/data/models"
@@ -61,25 +54,81 @@ path = "/data/models"
 qwen = "Qwen/Qwen3-0.6B-GGUF:Q8_0"   # tensrun chat -m qwen
 ```
 
-What each model is (architecture, parameters, quantization, and its kind: `chat`, `text` for a model without a
-chat template, `embedding`, `reranker`, or `draft` for a drafter that runs beside its model) is read once and kept as
-tags on the model (`architecture=qwen3`, `kind=chat` and so on, owned by `goldnode/tensrun`), in the tags that
-programs using tenstag share, in its cache folder (`~/.cache/tenstag`, or TENSTAG_CACHE_DIR). Each command looks
-only among the kinds it uses: `chat`, `run` and `serve`'s chat requests among language models, `embed` among models
-for embeddings, `rerank` among rerankers, `--draft` among language models and drafters, so that `-m "qwen3 0.6"`
-does not also mean Qwen3-Embedding-0.6B. `tensrun models` shows each model's kind, and on a machine with a GPU
-whether the model fits wholly on it (`fits`) or runs partly on the CPU (`partly`), from its size and the GPU's
-memory. They are a cache: delete them and tensrun works them out
-again. Tags follow a model's contents, by a fingerprint of a few samples of it (about 33 MiB read once per model,
-then remembered), so a model moved or copied keeps them; words in other programs' tags find models too. The first
-`tensrun models` after many new models takes a while for that (under a second a model), later ones a few
-milliseconds. The finding and tagging is the [tenstag](https://github.com/tenstag/tenstag) library's.
+Anything you've written there is kept, comments included. If another program added a folder, or you wrote it in by hand,
+tensrun asks before removing it (`-y` says yes). To use some folders just once, set `TENSTAG_PATH`, with `:` between them.
 
-**tensrun's tags, for other programs.** Any program using tenstag can read them, by their owner:
-`tags.of("goldnode/tensrun")` in Rust, `tags.of("goldnode/tensrun")` in Python. They are tensrun's to write and change;
-read them as tensrun's account of a model, and work out anything you depend on yourself. tensrun describes GGUF
-files and Hugging Face model directories, read from their headers (a GGUF file's metadata; a directory's
-`config.json` and its weights' headers), never from a model's name. A key is left out where the model does not say.
+## Reading the list
+
+`tensrun models` shows what each model is for: `chat`, `text` (no chat template), `embedding`, `reranker`, or `draft` (a
+helper for another model). If you have a graphics card, it also shows whether each one `fits` on it or would run `partly` on
+the processor.
+
+Each command only looks at the kinds it can use, so `tensrun chat -m "qwen3 0.6"` won't offer you Qwen3-Embedding-0.6B.
+
+The first time you run it with lots of new models it takes a little while (under a second each), as it reads a bit of every
+one. After that it's quick, and it still knows a model if you move it.
+
+A model split into several files opens from the first one, and the rest are found by name. Ollama's safetensors models are
+listed, but tensrun can't open them.
+
+## What it runs
+
+**Models:**
+
+- Llama 2 and 3, Mistral, Mixtral, TinyLlama, SmolLM2 and SmolLM3
+- Qwen2 to Qwen3.5 (dense and MoE), Qwen3-Next, Qwen3-VL, Qwen2.5-VL, Qwen4-35B-A3B and Qwen3.8-Flash-Next
+- Gemma 3 and 4, Phi-3 and Phi-4 mini
+- DeepSeek-V2 and GLM-4.7-Flash
+- gpt-oss, Muse Glimmer, Nemotron 3.5 Lightning, Inkling-2-Mini
+- LFM2, LFM2.5 and LFM3, Granite 3 and 4
+- Spark X2.5, K2-Horizon, Mellum2, Flint, Ling 3.0, and Hunyuan dense (Hy-MT2)
+- PrismML's Hadamard-folded Bonsai files (on the processor)
+- DeepSeek-V4 and V4.1 and GLM-5.3-Flash. I've only been able to check these three on tiny models with the same structure,
+  as the real ones are too big for my machines
+
+**Pictures:** Qwen3.5, Qwen3-VL, Qwen2.5-VL and Gemma 4.
+
+**Embeddings and reranking:** Qwen3-Embedding and the BERT family (bge, bge-m3, nomic-embed-text, and rerankers).
+
+The [full list](https://github.com/tenslib/tenslib/blob/main/docs/models.md) is with tenslib.
+
+**File types:**
+
+- **GGUF**, in every number format, with every kind of tokenizer they come with.
+- **Hugging Face model folders** (`config.json` and `*.safetensors`), read as they are, with no converting first. This doesn't
+  yet include Qwen4 and Qwen3.8-Flash-Next (use a GGUF for those), or folders already quantised with bitsandbytes, GPTQ or AWQ.
+
+Audio isn't supported yet.
+
+**Graphics cards:** an NVIDIA RTX 20 series card or later with a driver from 525.60 (December 2022) or later, or a Mac with
+Apple silicon.
+
+## If a file is refused
+
+tensrun checks a model file before using it, and refuses one that breaks the rules of its format. `--lenient` tells it to have
+a go anyway where the file can still be read, with a warning.
+
+## What tensrun writes to your disk
+
+- the models you download
+- its settings, when you ask it to change them
+- the tags described below
+- conversations, where you tell `/save` to put them
+- a log and a socket for each server that `--keep` starts
+- what it learns from your chats, but [only if you say yes](chat.md#learning-from-your-chats-off-unless-you-turn-it-on)
+- temporary files in `~/.cache/tenslib` while some large MoE models are open from a Hugging Face folder (Qwen3-30B-A3B and
+  GLM-4.7-Flash, for example). They take as much room as the model's experts, and go when it closes
+
+Nothing else.
+
+## For programmers: the tags
+
+What tensrun works out about each model is kept as tags, by a small library called
+[tenstag](https://github.com/tenstag/tenstag), in `~/.cache/tenstag`. They're only a cache, so you can delete them and tensrun
+will work them out again.
+
+Other programs can read them too, with `tags.of("goldnode/tensrun")` in Rust or Python. They come from what's inside the files,
+never from a model's name, and a tag is left out where the file doesn't say.
 
 | key | value |
 |---|---|
@@ -95,33 +144,6 @@ files and Hugging Face model directories, read from their headers (a GGUF file's
 | `projector` | a projector file's kind of vision tower (`qwen3vl_merger`, `gemma4v`) |
 | `described` | a word with no value, written last: a model without it was not described in full, and tensrun describes it again |
 
-The owner's version (`tags.of("goldnode/tensrun").version()`), now 4, is raised whenever tensrun describes models
-differently (a new key, a changed rule); tenstag then gives the older tags to tensrun as missing, and each model is
-described again the next time tensrun meets it. A program that reads these tags can check the version it was written
-for. Nothing machine-specific is kept here: whether a model fits the GPU is worked out each time.
-
-`--lenient` (on every command that reads a model) accepts files that break rules of their format, where they can still
-be read, with a warning. By default such a file is refused.
-
-## What it runs
-
-- **Models**: Llama 2 and 3, Mistral, Mixtral, TinyLlama, SmolLM2 and SmolLM3, Qwen2 to Qwen3.5 (dense and with
-  experts), DeepSeek-V2 and GLM-4.7-Flash, gpt-oss, Gemma 3 and 4, Phi-3 and Phi-4 mini, LFM2, LFM2.5 and LFM3,
-  Granite 3 and 4, Spark X2.5, K2-Horizon, Mellum2, Flint and Ling 3.0, Hunyuan dense (Hy-MT2), Qwen3-VL, Qwen2.5-VL,
-  Inkling-2-Mini, Qwen3-Next, Qwen4-35B-A3B and Qwen3.8-Flash-Next, Muse Glimmer, Nemotron 3.5 Lightning,
-  DeepSeek-V4 and V4.1 and GLM-5.3-Flash (the last three checked on small models of their structure only), and
-  PrismML's Hadamard-folded Bonsai files (on the CPU); pictures for Qwen3.5, Qwen3-VL, Qwen2.5-VL and Gemma 4; and for
-  embeddings and reranking Qwen3-Embedding and the BERT family (bge, bge-m3, nomic-embed-text, rerankers). tenslib's
-  [docs/models.md](https://github.com/tenslib/tenslib/blob/main/docs/models.md) has the full list.
-- **GGUF files** in every GGUF number format, with each kind of tokenizer GGUF files carry.
-- **Hugging Face directories** (`config.json`, `*.safetensors`, and `tokenizer.json` or `tokenizer.model`), read as
-  they are: no converted copy is kept. Sampling defaults and stop tokens come from `generation_config.json`, as in
-  transformers (so a directory with `do_sample` false gives greedy replies unless you pass `--temp`); pictures through
-  the directory's own vision tower (Qwen3.5, Qwen3-VL, Qwen2.5-VL, Gemma 4); gpt-oss with its MXFP4 experts. A model
-  whose experts are stored one tensor each and are too large to stack in memory (Qwen3-30B-A3B, GLM-4.7-Flash) has the
-  stacks written to deleted files in `~/.cache/tenslib`: disk space as large as the experts, while it is open.
-  Inkling-2-Mini's directory too, with its NVFP4 and MXFP8 experts, and the FP8 directories of DeepSeek-V4, V4.1
-  and GLM-5.3-Flash. Not yet: audio, other quantised checkpoints (bitsandbytes, GPTQ, AWQ), and the directories of
-  Qwen4 and Qwen3.8-Flash-Next (GGUF files only, as tenslib's docs/models.md lists).
-- **A GPU** needs an NVIDIA RTX 20 series card or later and an NVIDIA driver from 525.60 (December 2022) or later,
-  or a Mac with Apple silicon.
+`tags.of("goldnode/tensrun").version()` is 4 at the moment. It goes up whenever these change, so a program can check it's reading
+the version it was written for. Please treat them as tensrun's notes: they can change, so work out anything you depend on
+yourself.

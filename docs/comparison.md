@@ -2,14 +2,19 @@
 
 Part of the guide to [tensrun](../README.md).
 
-[llama.cpp](https://github.com/ggml-org/llama.cpp) is the most widely used program for running GGUF files, on more
-kinds of hardware than tensrun (Vulkan, ROCm). tensrun reads the same files and the same model caches, takes
-the same file for a Hugging Face repository name as its `-hf` option does, and its server takes the same extra request
-fields (`json_schema`, `grammar`, sampling options). [Ollama](https://ollama.com) and [LM Studio](https://lmstudio.ai)
-keep their own stores of models, which tensrun reads too. For serving many users on large GPUs,
-[vLLM](https://github.com/vllm-project/vllm) and similar servers batch requests together, which tensrun does not.
+There are plenty of good ways to run models at home, so here's how tensrun fits in with them.
 
-The speed of the two on the same files:
+- **[llama.cpp](https://github.com/ggml-org/llama.cpp)** is the one most people use, and it runs on more kinds of hardware than
+  tensrun does (AMD and Intel graphics cards, for example). tensrun reads the same files, and its server takes the same extra
+  fields (`json_schema`, `grammar` and the sampling options).
+- **[Ollama](https://ollama.com)** and **[LM Studio](https://lmstudio.ai)** keep their own stores of models. tensrun can use the
+  models you have in either.
+- **[vLLM](https://github.com/vllm-project/vllm)** and similar are made for serving lots of people at once from big graphics
+  cards. tensrun answers one request at a time for each model, so it isn't the tool for that.
+
+## Speeds
+
+tensrun and llama.cpp on the same files:
 
 <!-- speed:tensrun -->
 (Measured 2026-11-19 to 2026-12-12 on a mid-range RTX 50 series GPU (16 GB) and an 8-core 10th-generation Intel desktop CPU; tokens per second.)
@@ -25,7 +30,8 @@ The speed of the two on the same files:
 | Llama-3.2-1B Q4_K_M, CPU (8 threads) | 27 / 29 / 30 | 142 / 327 / 327 |
 <!-- speed:end -->
 
-In the fast mode tensrun is about as fast as the other program on most models; the exact mode generates at 65 to
-110% of its speed and reads prompts more slowly, the price of the same result on every device. A Hugging Face
-directory (BF16) runs at 92 to 100% of its generation speed on the same weights (converted to GGUF for it) and 1.2
-to 7.5 times Hugging Face transformers'.
+So in fast mode, tensrun is about as fast as llama.cpp on most of these. Exact mode writes at 65 to 110% of its speed and is a
+good deal slower at reading prompts. That's the price of getting the same answer on every device.
+
+A Hugging Face model folder (BF16) writes at 92 to 100% of llama.cpp's speed on the same weights converted to GGUF, and at 1.2
+to 7.5 times the speed of Hugging Face's transformers.
