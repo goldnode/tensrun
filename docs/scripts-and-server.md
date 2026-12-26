@@ -116,6 +116,21 @@ With OpenAI's Python library, that's `OpenAI(base_url="http://127.0.0.1:8080/v1"
 It does chat and plain completions (whole or streamed), tools, JSON answers (`response_format`, `json_schema` and `grammar`),
 pictures, embeddings and reranking. If a model thinks first, that part comes separately, as `reasoning_content`.
 
+### Chatting in a browser
+
+`tensrun serve` also has a page of its own to chat on. Open the address it prints:
+
+```text
+to chat in a browser, open http://127.0.0.1:8080/
+```
+
+Pick a model at the top and write. The first message can take a while if the model isn't loaded yet. You can add pictures (PNG or
+JPEG) if the model takes them, stop a reply, or ask for another try. Instructions, thinking and temperature are under Settings.
+
+The chat stays in that tab. It isn't saved anywhere, so it's gone when you close or reload the page, unless you press Save.
+
+The page comes from tensrun itself and loads nothing from the internet. If you'd rather not have it, use `--no-chat-page`.
+
 ### Which model answers
 
 A request names the model, the same way `-m` does (but not by file path). `GET /v1/models` lists what's available. The model is

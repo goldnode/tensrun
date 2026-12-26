@@ -135,16 +135,19 @@ fn kept(dir: &Path) -> (usize, u64) {
     found
 }
 
+/// Prints `text` on standard error, wrapped for the terminal.
+fn say(text: &str, indent: &str) {
+    eprintln!("{}", crate::style::wrap(text, indent, crate::style::width(crate::style::Stream::Stderr)));
+}
+
 /// Asks at the terminal, on standard error, and says where the answer is kept and how one run decides otherwise.
 fn ask_terminal(config: &Path) -> Option<bool> {
-    eprintln!(
-        "tensrun can learn from your chats, to answer faster later. With learning on, it keeps on this computer, \
-         readable by you alone:\n  \
-         - the beginnings of long prompts it has seen twice (an agent's instructions, a document), so that they are \
-         not read again;\n  \
-         - which phrases each model often writes to you, so that it can propose them.\n\
-         Nothing from your chats is kept on disk unless learning is on. `tensrun cache` shows what is kept, `tensrun \
-         cache clear` removes it."
+    say(
+        "\ntensrun can learn from your chats, to answer faster later. It would keep on this computer, for you alone:\n  \
+         - the start of long prompts it has seen twice\n  \
+         - phrases each model often writes to you\n\
+         Otherwise nothing from your chats is saved. `tensrun cache` shows or clears what is kept.",
+        "    ",
     );
     eprint!("Turn learning on? [y/N] ");
     let _ = std::io::stderr().flush();
@@ -154,12 +157,8 @@ fn ask_terminal(config: &Path) -> Option<bool> {
         return None;
     }
     let on = matches!(line.trim(), "y" | "Y" | "yes" | "Yes");
-    eprintln!(
-        "Learning is {} (saved in {}): {} decides otherwise for one run.",
-        if on { "on" } else { "off" },
-        config.display(),
-        if on { "--no-learn" } else { "--learn" }
-    );
+    let (now, other) = if on { ("on", "--no-learn") } else { ("off", "--learn") };
+    say(&format!("Learning is {now}. {other} changes that for one run. (Saved in {}.)\n", config.display()), "");
     if !on {
         let (n, bytes) = kept(&crate::open::prompt_cache_dir());
         if n > 0 {

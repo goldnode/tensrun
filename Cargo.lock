@@ -383,6 +383,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
+name = "fs4"
+version = "1.0.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4f8fa43de52e33bb8fc545448eb07d6e6248971c5d6b4947937e9395f6ff339d"
+dependencies = [
+ "rustix",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "futures-core"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1022,9 +1032,9 @@ dependencies = [
 
 [[package]]
 name = "tenschat"
-version = "0.5.0"
+version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a8e394f99be2abab1b82dae18db41eaef4337f0cf31231ea2be4ecd037aa0dea"
+checksum = "0f4fb0234b3e38a0a24ba01b16e85a2e9e1cb4b15abc00fb26cb4b832241a0d6"
 dependencies = [
  "chrono",
  "minijinja",
@@ -1062,9 +1072,9 @@ dependencies = [
 
 [[package]]
 name = "tenslib"
-version = "0.5.0"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "014b6f94cbb4d0f196404177bfe624af40becf844a874175caea84c2e08c1ff9"
+checksum = "a17dce42b0ca8949b96f1a8946e6d650498fc214ed73ac647e3fbcd4ccf2cd40"
 dependencies = [
  "fancy-regex",
  "half",
@@ -1138,10 +1148,11 @@ dependencies = [
 
 [[package]]
 name = "tensrun"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "clap",
  "ctrlc",
+ "fs4",
  "log",
  "rustyline",
  "serde",
@@ -1152,13 +1163,14 @@ dependencies = [
  "tensmem",
  "tensserve",
  "tenstag",
+ "terminal_size",
 ]
 
 [[package]]
 name = "tensserve"
-version = "0.4.0"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "eab10f79341d09b8ad1549fd47b9e97c51a072e1d832fccce2da8ed67d08182f"
+checksum = "f9a1b0efe07cba9777950de9e180f99c705345726fae9d31ad696461d15ac6e3"
 dependencies = [
  "log",
  "serde",
@@ -1203,7 +1215,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "230a1b821ccbd75b185820a1f1ff7b14d21da1e442e22c0863ea5f08771a8874"
 dependencies = [
  "rustix",
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

@@ -807,6 +807,9 @@ pub fn serve(args: &ServeArgs) -> Result<(), String> {
         .with_server(format!("tensrun/{} (goldnode)", env!("CARGO_PKG_VERSION")));
     options.api_key = api_key;
     options.idle_exit = idle_exit;
+    // A browser cannot open a Unix socket.
+    options.chat_page = args.socket.is_none() && !args.no_chat_page;
+    let chat_page = options.chat_page;
     let server = Server::new(Arc::clone(&gate) as Arc<dyn Backend>, options);
     let stop = server.stopper();
     {
@@ -829,6 +832,7 @@ pub fn serve(args: &ServeArgs) -> Result<(), String> {
     }
     drop(loading);
     if show {
+        let page = chat_page.then(|| format!("to chat in a browser, open {}/", openable(&address)));
         let base = if address.starts_with("unix:") { address } else { format!("{address}/v1") };
         match &default {
             Some(d) => eprintln!(
@@ -839,6 +843,9 @@ pub fn serve(args: &ServeArgs) -> Result<(), String> {
                 "serving the {} models on this machine at {base}, each loaded when a request names it (Ctrl-C stops)",
                 gate.models().len()
             ),
+        }
+        if let Some(page) = page {
+            eprintln!("{page}");
         }
         if let Some(after) = gate.unload_others {
             let minutes = after.as_secs_f64() / 60.0;
@@ -853,6 +860,12 @@ pub fn serve(args: &ServeArgs) -> Result<(), String> {
         eprintln!("{}", style::dim("no requests for the idle time: stopped"));
     }
     Ok(())
+}
+
+/// `address` (`http://<address>:<port>`) as a browser on this machine opens it: a server that listens on every address
+/// is at this machine's own.
+fn openable(address: &str) -> String {
+    address.replacen("//0.0.0.0:", "//127.0.0.1:", 1).replacen("//[::]:", "//[::1]:", 1)
 }
 
 /// The GPU `--device` runs the models on: the first for `auto` where this build and the machine have one, the one
@@ -889,6 +902,13 @@ mod tests {
 
     /// A request that names no model goes to the -m model where it answers the endpoint; without one, to the only
     /// model in memory that does; anything else asks for a name.
+    #[test]
+    fn a_page_is_opened_at_this_machine_s_own_address() {
+        assert_eq!(openable("http://0.0.0.0:8080"), "http://127.0.0.1:8080");
+        assert_eq!(openable("http://[::]:80"), "http://[::1]:80");
+        assert_eq!(openable("http://192.168.0.0:8080"), "http://192.168.0.0:8080");
+    }
+
     #[test]
     fn a_request_naming_no_model_goes_to_the_servers_own() {
         let chat = target("chat", Some(Kind::Chat));

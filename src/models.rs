@@ -388,9 +388,12 @@ pub struct Projector {
 /// or a directory's `model_type`).
 fn tower_of(architecture: &str) -> Option<&'static str> {
     match architecture {
-        "qwen35" | "qwen35moe" | "qwen3_5" | "qwen3_5_moe" | "qwen3vl" | "qwen3_vl" => Some("qwen3vl_merger"),
+        "qwen35" | "qwen35moe" | "qwen3_5" | "qwen3_5_moe" | "qwen3vl" | "qwen3_vl" | "qwen4exp" => {
+            Some("qwen3vl_merger")
+        }
         "qwen2vl" | "qwen2_5_vl" => Some("qwen2.5vl_merger"),
         "gemma4" => Some("gemma4v"),
+        "nemochonk" => Some("pixtral"),
         _ => None,
     }
 }
@@ -469,13 +472,17 @@ fn projector_folder(path: &Path) -> (PathBuf, String) {
 }
 
 /// Every projector file tenstag lists, with what its header says (kept as tags, so each is read once), and those
-/// in `folder`, which a store tenstag does not scan may hold.
-fn known_projectors(folder: &Path) -> Vec<(PathBuf, Description)> {
+/// in `folder`, which a store tenstag does not scan may hold; and in the one above it for a model in several files
+/// (`parted`).
+fn known_projectors(folder: &Path, parted: bool) -> Vec<(PathBuf, Description)> {
     let mut found = match library() {
         Ok(mut library) => models_only(&mut library, ANY_KIND),
         Err(_) => Vec::new(),
     };
-    for (path, d) in projectors_in(folder) {
+    // A model in several files is often in a folder of its own, and its projector one above it, with the other formats'
+    // folders (unsloth's repositories on Hugging Face).
+    let above = if parted { folder.parent() } else { None };
+    for (path, d) in [Some(folder), above].into_iter().flatten().flat_map(projectors_in) {
         if !found.iter().any(|(known, _)| known == &path) {
             found.push((path, d));
         }
@@ -500,7 +507,8 @@ fn own_tower(path: &Path) -> Option<Projector> {
 pub fn projectors(path: &Path, parts: &[PathBuf]) -> Vec<Projector> {
     let Some(model) = describe_path(path, parts) else { return Vec::new() };
     let (folder, name) = projector_folder(path);
-    let mut found = fitting(&model, &name, &known_projectors(&folder), path);
+    let mut found =
+        fitting(&model, &name, &known_projectors(&folder, parts.len() > 1 || split_parts(path).len() > 1), path);
     if let Some(own) = own_tower(path) {
         found.insert(0, own);
     }
@@ -772,6 +780,16 @@ fn repository(library: &mut Library, name: &str) -> Option<HubRef> {
     HubRef::parse(&target)
 }
 
+/// Where a model is downloaded to: the Hugging Face cache.
+pub fn download_folder() -> PathBuf {
+    hub::hub_cache(&Environment::from_process()).0
+}
+
+/// Whether the Hugging Face repository `name` is already on this machine. Asks no server.
+pub fn is_here(name: &str) -> bool {
+    HubRef::parse(name).is_some_and(|hub| hub::cached(&hub, &Environment::from_process()).is_some())
+}
+
 /// Runs `tensrun pull`: downloads a Hugging Face repository's model into the cache, and prints where it is.
 ///
 /// # Errors
@@ -798,7 +816,7 @@ pub fn pull(name: &str) -> Result<String, String> {
 fn fetch(hub: &HubRef, plan: &Plan, env: &Environment) -> Result<PathBuf, String> {
     let quiet = crate::logging::quiet();
     if !quiet {
-        eprintln!("Downloading {hub} into {} ...", hub::hub_cache(env).0.display());
+        eprintln!("Downloading {hub}\n  into {}", hub::hub_cache(env).0.display());
     }
     let mut shown = Instant::now();
     let mut progress = |p: Progress<'_>| match p {
@@ -810,6 +828,13 @@ fn fetch(hub: &HubRef, plan: &Plan, env: &Environment) -> Result<PathBuf, String
                 let total =
                     total.map_or(String::new(), |t| format!(" of {} MiB ({}%)", t >> 20, done * 100 / t.max(1)));
                 eprint!("\r  {file}: {} MiB{total}   ", done >> 20);
+                let _ = std::io::stderr().flush();
+            }
+        }
+        Progress::Checking { file, done, total } => {
+            if shown.elapsed().as_millis() >= 250 {
+                shown = Instant::now();
+                eprint!("\r  {file}: checking it arrived undamaged, {}%   ", done * 100 / total.max(1));
                 let _ = std::io::stderr().flush();
             }
         }
@@ -1183,7 +1208,7 @@ fn typed(rows: &[&Row], line: &str) -> Typed {
 }
 
 /// Whether a person can be asked to choose: a terminal on both sides, and not `-q`.
-fn can_ask() -> bool {
+pub fn can_ask() -> bool {
     use std::io::IsTerminal;
     std::io::stdin().is_terminal() && std::io::stderr().is_terminal() && !crate::logging::quiet()
 }
@@ -1197,6 +1222,10 @@ fn can_ask() -> bool {
 pub fn pick_for_chat() -> Result<Option<String>, String> {
     if !can_ask() {
         return Err("no model given: name one with -m (`tensrun models` lists those on this machine)".to_string());
+    }
+    // Nothing to choose from: a first run, most likely.
+    if rows(&mut library()?, "", CHAT_KINDS).is_empty() {
+        return crate::start::choose(false);
     }
     pick("", None, CHAT_KINDS)
 }
@@ -1492,6 +1521,10 @@ mod projector_tests {
             [projector("mmproj-Qwen3VL-8B-Instruct-F16.gguf", "Qwen3-VL-8B-Instruct", "qwen3vl_merger", 4096, "F16")];
         let found = fitting(&model("Qwen3-VL-8B-Instruct", "qwen3vl", 4096), "", &vl, Path::new("/m/q.gguf"));
         assert_eq!(found.len(), 1);
+        // Qwen4's too.
+        let qwen4 = [projector("mmproj-F16.gguf", "Qwen4-35B-A3B", "qwen3vl_merger", 2048, "F16")];
+        let found = fitting(&model("Qwen4-35B-A3B", "qwen4exp", 2048), "", &qwen4, Path::new("/m/UD/q.gguf"));
+        assert_eq!(found[0].fit, Fit::Certain);
         // Qwen2.5-VL's language model (`qwen2vl` in a GGUF file, `qwen2_5_vl` in a directory) takes its merger.
         let vl25 = [
             projector(

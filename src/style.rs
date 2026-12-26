@@ -80,9 +80,60 @@ pub fn error(label: &str) -> String {
     paint(Stream::Stderr, ERROR, label)
 }
 
+/// The columns to write in on `stream`: the terminal's, at most 100 (longer lines are hard to read), or `None` where it is no
+/// terminal, whose text is left whole for the program that reads it.
+pub fn width(stream: Stream) -> Option<usize> {
+    let size = match stream {
+        Stream::Stdout => terminal_size::terminal_size_of(std::io::stdout()),
+        Stream::Stderr => terminal_size::terminal_size_of(std::io::stderr()),
+    };
+    // The last column is left free: some terminals begin a new line when it is written.
+    size.map(|(terminal_size::Width(columns), _)| usize::from(columns).saturating_sub(1).clamp(20, 100))
+}
+
+/// `text` broken between words into lines of at most `width` columns, each line after its first begun with `indent`; a
+/// line's own indent is kept. A word longer than a line (a path) stays whole. Terminals break lines inside words.
+/// `text` holds no colours: they would count as columns.
+pub fn wrap(text: &str, indent: &str, width: Option<usize>) -> String {
+    let Some(width) = width else { return text.to_string() };
+    let mut out = String::new();
+    for (n, line) in text.split('\n').enumerate() {
+        if n > 0 {
+            out.push('\n');
+        }
+        let words = line.trim_start();
+        out.push_str(&line[..line.len() - words.len()]);
+        let mut used = line.len() - words.len();
+        for (m, word) in words.split(' ').enumerate() {
+            let long = word.chars().count();
+            if m > 0 && used + 1 + long > width {
+                out.push('\n');
+                out.push_str(indent);
+                used = indent.len();
+            } else if m > 0 {
+                out.push(' ');
+                used += 1;
+            }
+            out.push_str(word);
+            used += long;
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lines_break_between_words() {
+        assert_eq!(wrap("one two three", "", None), "one two three");
+        assert_eq!(wrap("one two three", "  ", Some(8)), "one two\n  three");
+        assert_eq!(wrap("  - one two three\nfour", "    ", Some(9)), "  - one\n    two\n    three\nfour");
+        assert_eq!(wrap("in C:\\a\\very\\long\\path it is", "", Some(10)), "in\nC:\\a\\very\\long\\path\nit is");
+        // A table's spaces are kept while the line fits.
+        assert_eq!(wrap("  Memory     16 GB", "", Some(40)), "  Memory     16 GB");
+    }
 
     /// `never` leaves text as it is, `always` wraps it; another word is refused.
     #[test]

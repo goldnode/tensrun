@@ -44,6 +44,7 @@ mod repl;
 mod rerank;
 mod run;
 mod serve;
+mod start;
 mod style;
 mod target;
 
@@ -84,6 +85,15 @@ fn chat(args: &cli::ChatArgs) -> Result<(), String> {
             args.max_tokens,
         );
     }
+    // No model named: chosen from the list, where there is a person to choose: before anything else is
+    // asked of them.
+    let name = match args.model() {
+        Some(name) => name.to_string(),
+        None => match models::pick_for_chat()? {
+            Some(id) => id,
+            None => return Ok(()),
+        },
+    };
     let opener = open::Opener::new(&args.session)?;
     // Opens the model `name` names with these settings, saying how its loading goes; used again when the person
     // changes model in the chat (`/model <name>`, which has resolved the name already: `resolved`).
@@ -93,14 +103,6 @@ fn chat(args: &cli::ChatArgs) -> Result<(), String> {
             session.set_system(Some(system));
         }
         Ok((session, about))
-    };
-    // No model named: chosen from the list, where there is a person to choose.
-    let name = match args.model() {
-        Some(name) => name.to_string(),
-        None => match models::pick_for_chat()? {
-            Some(id) => id,
-            None => return Ok(()),
-        },
     };
     let (session, about) = open(&name, None)?;
     repl::run(session, about, args.max_tokens, &open)
@@ -130,6 +132,10 @@ fn main() -> ExitCode {
         Command::Ps => keep::ps(),
         Command::Stop(args) => keep::stop(args.model.as_deref(), args.all),
         Command::Cache(args) => open::cache_command(args.action.as_deref()),
+        Command::Start(args) => start::choose(args.check).and_then(|name| match name {
+            Some(name) => chat(&cli::ChatArgs::of(&name)).map(|()| String::new()),
+            None => Ok(String::new()),
+        }),
         Command::Chat(args) => chat(args).map(|()| String::new()),
     };
     match result {

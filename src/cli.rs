@@ -67,6 +67,11 @@ pub struct Cli {
 /// The tensrun commands.
 #[derive(Debug, Subcommand)]
 pub enum Command {
+    /// New here? Finds a model that suits this computer, downloads it and starts a chat
+    ///
+    /// Looks at this computer (graphics card, memory, disk, driver), says if anything is in the way, and suggests a model
+    /// that suits it. Enter downloads the model and starts the chat. Nothing is downloaded before you agree.
+    Start(StartArgs),
     /// Start an interactive chat with a model.
     Chat(Box<ChatArgs>),
     /// Show what a model file or directory contains: format, metadata, tensors, and any warnings.
@@ -389,6 +394,14 @@ pub struct SessionArgs {
     pub read: ReadArgs,
 }
 
+/// Options of `tensrun start`.
+#[derive(Debug, Args)]
+pub struct StartArgs {
+    /// Only say what was found and what is suggested: ask and start nothing.
+    #[arg(long)]
+    pub check: bool,
+}
+
 /// Options of `tensrun chat`.
 #[derive(Debug, Args)]
 pub struct ChatArgs {
@@ -708,6 +721,13 @@ pub struct ServeArgs {
     #[arg(long, value_name = "KEY")]
     pub api_key: Option<String>,
 
+    /// Don't serve the chat page
+    ///
+    /// Don't serve the page to chat with a model in a browser, which is otherwise at the server's own address
+    /// (http://127.0.0.1:8080/). There is none on a Unix socket.
+    #[arg(long)]
+    pub no_chat_page: bool,
+
     /// Stop when no request has come for this long
     ///
     /// Stop when no request has come for this long: `90s`, `10m`, `2h` (a number alone is seconds). Default:
@@ -831,6 +851,14 @@ fn model_of<'a>(flag: &'a Option<String>, given: &'a Option<String>) -> &'a str 
 }
 
 impl ChatArgs {
+    /// The options of `tensrun chat -m <model>`.
+    pub fn of(model: &str) -> ChatArgs {
+        match Cli::parse_from(["tensrun", "chat", "-m", model]).command {
+            Command::Chat(args) => *args,
+            _ => unreachable!("`tensrun chat` is the chat command"),
+        }
+    }
+
     /// The model, with -m or without; `None` when none was given (it is then chosen from a list).
     pub fn model(&self) -> Option<&str> {
         self.session.model.as_deref().or(self.model_given.as_deref())

@@ -39,6 +39,66 @@ fn gpu_note() -> String {
     }
 }
 
+/// The processor and the system's memory.
+pub struct Computer {
+    /// The processor's name.
+    pub cpu: String,
+    /// The memory, in bytes, where the system says.
+    pub total: Option<u64>,
+    /// What of it programs can have now: free, or holding only copies of files the system can drop.
+    pub available: Option<u64>,
+}
+
+/// The processor and the memory. What the libraries do not know on Windows (the processor's name) and macOS (that and the
+/// memory) is asked of the system's own programs.
+pub fn computer() -> Computer {
+    let name = tensmem::device::list_devices().into_iter().find(|d| d.id.is_host()).map(|d| d.name);
+    let (total, available) = tenslib::host::memory().unzip();
+    #[allow(unused_mut)]
+    let mut computer = Computer { cpu: name.unwrap_or_else(|| "CPU".to_string()), total, available };
+    #[cfg(windows)]
+    {
+        let key = r"HKLM\HARDWARE\DESCRIPTION\System\CentralProcessor\0";
+        let name = answer("reg", &["query", key, "/v", "ProcessorNameString"]);
+        computer.cpu = registry_value(&name).unwrap_or(computer.cpu);
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let name = answer("sysctl", &["-n", "machdep.cpu.brand_string"]);
+        if !name.trim().is_empty() {
+            computer.cpu = name.trim().to_string();
+        }
+        computer.total = answer("sysctl", &["-n", "hw.memsize"]).trim().parse().ok();
+        computer.available = vm_stat_available(&answer("vm_stat", &[]));
+    }
+    computer
+}
+
+/// What a program of the system prints, or nothing where it cannot be run.
+#[cfg(any(windows, target_os = "macos"))]
+fn answer(program: &str, arguments: &[&str]) -> String {
+    let output = std::process::Command::new(program).args(arguments).stdin(std::process::Stdio::null()).output();
+    output.map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default()
+}
+
+/// The text value in `reg query`'s answer: what follows its type.
+#[cfg(any(windows, test))]
+pub fn registry_value(text: &str) -> Option<String> {
+    text.lines().find_map(|line| line.split_once("REG_SZ")).map(|(_, value)| value.trim().to_string())
+}
+
+/// The bytes programs can have, from macOS's `vm_stat`: pages free, set aside for reading ahead, purgeable, or out of use
+/// and dropped or compressed on demand.
+#[cfg(any(target_os = "macos", test))]
+fn vm_stat_available(text: &str) -> Option<u64> {
+    let page: u64 = text.split_once("page size of ")?.1.split_whitespace().next()?.parse().ok()?;
+    let pages = |name: &str| -> Option<u64> {
+        text.lines().find_map(|line| line.strip_prefix(name))?.trim().trim_end_matches('.').parse().ok()
+    };
+    let more = ["Pages inactive:", "Pages speculative:", "Pages purgeable:"].map(|name| pages(name).unwrap_or(0));
+    Some((pages("Pages free:")? + more.iter().sum::<u64>()) * page)
+}
+
 /// Windows' built-in "Power saver" plan, by the identity Windows gives it in every language.
 #[cfg(any(windows, test))]
 const POWER_SAVER: &str = "a1841308-3541-4fab-bc81-f71556f20b4a";
@@ -75,7 +135,11 @@ pub fn power_note() -> Option<String> {
 /// Runs `tensrun devices`, returning the report to print.
 pub fn run() -> String {
     let mut out = String::new();
-    for device in tensmem::device::list_devices() {
+    for mut device in tensmem::device::list_devices() {
+        if device.id.is_host() && device.limit.is_none() {
+            let computer = computer();
+            (device.name, device.total_bytes, device.free_bytes) = (computer.cpu, computer.total, computer.available);
+        }
         let gib = |bytes: Option<u64>| match bytes {
             Some(b) => format!("{:.1} GiB", b as f64 / (1024.0 * 1024.0 * 1024.0)),
             None => "unknown".to_string(),
@@ -121,6 +185,16 @@ pub fn run() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_systems_answers_about_memory_are_read() {
+        let reg = "\r\nHKEY_LOCAL_MACHINE\\HARDWARE\r\n    ProcessorNameString    REG_SZ    AMD Ryzen 7 9700X  \r\n";
+        assert_eq!(registry_value(reg).as_deref(), Some("AMD Ryzen 7 9700X"));
+        let vm = "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:          100.\n\
+                  Pages active:        900.\nPages inactive:      50.\nPages speculative:   7.\nPages purgeable:     3.\n";
+        assert_eq!(vm_stat_available(vm), Some(160 * 16384));
+        assert_eq!(vm_stat_available("nothing"), None);
+    }
 
     /// powercfg's answer, in English and in another language: the plan is known by its identity, not its name.
     #[test]

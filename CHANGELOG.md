@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.7.0
+
+New:
+
+- **`tensrun start`, for a first chat.** It looks at the computer, says if something is in the way (an NVIDIA card without a
+  driver, one older than tensrun can use, other programs holding the card's memory, a full disk), suggests a Gemma 4 model of the
+  right size, and with an Enter downloads it and starts the chat. `--check` only says what it found. `tensrun chat` offers the
+  same where there is no model on the machine yet.
+- **`tensrun serve` has a page to chat in a browser**, at the address it prints (http://127.0.0.1:8080/). Pick a model, write,
+  add pictures. The chat stays in the open tab and isn't saved unless you press Save. `--no-chat-page` leaves the page out.
+- **NemoChonk Nano works** (also called Mistral 5 Nano), from GGUF files, pictures included.
+- **Pictures work with Qwen4-35B-A3B.** For a model split into several files, the picture file (`mmproj-...gguf`) is also looked
+  for in the folder above it, where publishers often put it.
+
+Faster:
+
+- **Pictures on an NVIDIA GPU**, about seven times for a large one with Qwen3.5 or Qwen3-VL, and small ones on a Mac too.
+- **Replies of mixture-of-experts models too large for an NVIDIA GPU**, most of all with little GPU memory. On an RTX 5060 Ti,
+  tokens a second before and after: LFM2.5-8B-A1B with 2.5 GB free 41 to 105, Qwen3-30B-A3B with 6 GB 33 to 68, GLM-4.7-Flash with
+  7 GB 21 to 40.
+- **A chat with a picture in it** is no longer read again from the start at every turn by Qwen3.5.
+
+Fixed:
+
+- **Nemotron 3.5 Lightning and Inkling-2-Mini ran at about half their speed** where they don't fit on an NVIDIA GPU, in 0.5.0 to
+  0.6.0. On an RTX 5060 Ti 16 GB, tokens a second before and after: Nemotron UD-Q4_K_M 21 to 50, Inkling-2-Mini with 10 GB free 12.7 to
+  21.3.
+- **On Windows a downloaded model was stored twice**, unless Developer Mode was on. It is stored once now. (What an earlier
+  release left twice stays: the file in the cache's `blobs` folder is the spare.)
+- **A public model could not be downloaded** ("access refused") on a computer with an expired Hugging Face token.
+- **Downloads say when they are checking the file**, which looked like a hang at 99%, and messages are wrapped between words.
+- **`tensrun devices` says how much memory there is on Windows and macOS**, where it said "unknown".
+
 ## 0.6.0
 
 - **Long prompts are read faster by mixture-of-experts models too large for an NVIDIA GPU**, at many sizes of GPU memory

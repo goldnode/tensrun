@@ -42,9 +42,9 @@ irm https://tensrun.org/install.ps1 | iex
 In PowerShell:
 
 ```powershell
-Invoke-WebRequest https://github.com/goldnode/tensrun/releases/download/v0.6.0/tensrun-0.6.0-win32-x64.zip -OutFile tensrun.zip
+Invoke-WebRequest https://github.com/goldnode/tensrun/releases/download/v0.7.0/tensrun-0.7.0-win32-x64.zip -OutFile tensrun.zip
 Expand-Archive tensrun.zip -DestinationPath .
-cd tensrun-0.6.0-win32-x64
+cd tensrun-0.7.0-win32-x64
 .\tensrun.exe devices
 ```
 
@@ -71,18 +71,18 @@ curl -fsSL https://tensrun.org/install.sh | sh
 In Terminal. Apple silicon (M1 and later):
 
 ```bash
-curl -L https://github.com/goldnode/tensrun/releases/download/v0.6.0/tensrun-0.6.0-darwin-arm64.tar.gz | tar xz
+curl -L https://github.com/goldnode/tensrun/releases/download/v0.7.0/tensrun-0.7.0-darwin-arm64.tar.gz | tar xz
 sudo mkdir -p /usr/local/bin
-sudo mv tensrun-0.6.0-darwin-arm64/tensrun /usr/local/bin/
+sudo mv tensrun-0.7.0-darwin-arm64/tensrun /usr/local/bin/
 tensrun devices
 ```
 
 Intel (runs on the processor only):
 
 ```bash
-curl -L https://github.com/goldnode/tensrun/releases/download/v0.6.0/tensrun-0.6.0-darwin-x64.tar.gz | tar xz
+curl -L https://github.com/goldnode/tensrun/releases/download/v0.7.0/tensrun-0.7.0-darwin-x64.tar.gz | tar xz
 sudo mkdir -p /usr/local/bin
-sudo mv tensrun-0.6.0-darwin-x64/tensrun /usr/local/bin/
+sudo mv tensrun-0.7.0-darwin-x64/tensrun /usr/local/bin/
 tensrun devices
 ```
 
@@ -123,8 +123,8 @@ sudo apt install tensrun
 Unpack the archive:
 
 ```bash
-curl -L https://github.com/goldnode/tensrun/releases/download/v0.6.0/tensrun-0.6.0-linux-x64.tar.gz | tar xz
-sudo mv tensrun-0.6.0-linux-x64/tensrun /usr/local/bin/
+curl -L https://github.com/goldnode/tensrun/releases/download/v0.7.0/tensrun-0.7.0-linux-x64.tar.gz | tar xz
+sudo mv tensrun-0.7.0-linux-x64/tensrun /usr/local/bin/
 tensrun devices
 ```
 
@@ -144,22 +144,32 @@ On a Mac with Apple silicon, `cargo install tensrun --no-default-features --feat
 
 ## Your first chat
 
-This downloads a model the first time, then starts a chat:
+```bash
+tensrun start
+```
+
+It looks at your computer, tells you if something is in the way (a missing graphics driver, say), and suggests a model
+that suits it. Press Enter and it downloads that and starts the chat. Nothing is downloaded before you agree.
+
+Type a message and press Enter. `/help` lists the commands, and `/exit` leaves.
+
+<details>
+<summary>Or choose a model yourself</summary>
 
 ```bash
 tensrun chat -m goldnode/gemma-4-E4B-it-gnde-GGUF:Q4_K_M --download
 ```
 
-Type a message and press Enter. `/help` lists the commands, and `/exit` leaves.
-
-That one suits a graphics card with 6 GB or more. For others, try:
-
 | Your GPU | Model | Download |
 |---|---|---|
-| None, or 4 GB | `goldnode/gemma-4-E2B-it-gnde-GGUF:Q4_K_M` | 3.4 GB |
-| 6 GB or 8 GB | `goldnode/gemma-4-E4B-it-gnde-GGUF:Q4_K_M` | 5.3 GB |
-| 12 GB | `goldnode/gemma-4-26B-A4B-it-gnde-GGUF:IQ3_XXS` | 10.7 GB |
-| 16 GB or more | `goldnode/gemma-4-26B-A4B-it-gnde-GGUF:IQ4_XS` | 13.4 GB |
+| None, or 3 GB | `goldnode/gemma-4-E2B-it-gnde-GGUF:Q4_K_S` | 2.5 GB |
+| 4 GB | `goldnode/gemma-4-E2B-it-gnde-GGUF:Q4_K_M` | 3.4 GB |
+| 6 GB | `goldnode/gemma-4-E4B-it-gnde-GGUF:Q4_K_M` | 5.3 GB |
+| 8 GB (with 16 GB of system memory) to 12 GB | `goldnode/gemma-4-26B-A4B-it-gnde-GGUF:IQ3_XXS` | 10.7 GB |
+| 16 GB | `goldnode/gemma-4-26B-A4B-it-gnde-GGUF:IQ4_XS` | 13.4 GB |
+| 24 GB | `goldnode/gemma-4-26B-A4B-it-gnde-GGUF:Q4_K_M` | 16.6 GB |
+
+</details>
 
 Any GGUF model on [Hugging Face](https://huggingface.co/models?library=gguf) of a
 [supported family](https://github.com/goldnode/tensrun/blob/main/docs/models.md#what-it-runs) works the same way. It also finds models you already have from Ollama, LM Studio or
@@ -169,9 +179,10 @@ the Hugging Face cache: just run `tensrun chat` and pick one from the list.
 
 | Command | What it does |
 |---|---|
+| `tensrun start` | find a model that suits your computer, and chat with it |
 | `tensrun chat` | talk to a model |
 | `tensrun run -m <model> "question"` | answer once and leave, for scripts |
-| `tensrun serve` | serve your models to other programs (the OpenAI API) |
+| `tensrun serve` | serve your models to other programs (the OpenAI API), and a page to chat in a browser |
 | `tensrun models` | list the models on this computer |
 | `tensrun pull -m <org/name>` | download a model from Hugging Face |
 | `tensrun devices` | list the processor and the GPUs |

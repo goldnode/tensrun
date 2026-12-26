@@ -41,6 +41,16 @@ const OURS: [&str; 11] = [
 
 struct StderrLogger;
 
+/// The message wrapped for the terminal, to follow `label` and a space on its first line.
+fn after(label: &str, record: &Record) -> String {
+    let whole = crate::style::wrap(
+        &format!("{label} {}", record.args()),
+        "",
+        crate::style::width(crate::style::Stream::Stderr),
+    );
+    whole[label.len()..].trim_start().to_string()
+}
+
 impl Log for StderrLogger {
     fn enabled(&self, metadata: &Metadata) -> bool {
         let crate_name = metadata.target().split("::").next().unwrap_or("");
@@ -52,8 +62,8 @@ impl Log for StderrLogger {
             return;
         }
         match record.level() {
-            Level::Error => eprintln!("{} {}", crate::style::error("error:"), record.args()),
-            Level::Warn => eprintln!("{} {}", crate::style::warning(), record.args()),
+            Level::Error => eprintln!("{} {}", crate::style::error("error:"), after("error:", record)),
+            Level::Warn => eprintln!("{} {}", crate::style::warning(), after("warning:", record)),
             Level::Info => eprintln!("{}", crate::style::dim(&format!("info: {}", record.args()))),
             Level::Debug => {
                 eprintln!("{}", crate::style::dim(&format!("debug [{}]: {}", record.target(), record.args())))

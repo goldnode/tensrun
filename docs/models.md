@@ -79,14 +79,14 @@ listed, but tensrun can't open them.
 - Qwen2 to Qwen3.5 (dense and MoE), Qwen3-Next, Qwen3-VL, Qwen2.5-VL, Qwen4-35B-A3B and Qwen3.8-Flash-Next
 - Gemma 3 and 4, Phi-3 and Phi-4 mini
 - DeepSeek-V2 and GLM-4.7-Flash
-- gpt-oss, Muse Glimmer, Nemotron 3.5 Lightning, Inkling-2-Mini
+- gpt-oss, Muse Glimmer, Nemotron 3.5 Lightning, NemoChonk Nano, Inkling-2-Mini
 - LFM2, LFM2.5 and LFM3, Granite 3 and 4
 - Spark X2.5, K2-Horizon, Mellum2, Flint, Ling 3.0, and Hunyuan dense (Hy-MT2)
 - PrismML's Hadamard-folded Bonsai files (on the processor)
 - DeepSeek-V4 and V4.1 and GLM-5.3-Flash. I've only been able to check these three on tiny models with the same structure,
   as the real ones are too big for my machines
 
-**Pictures:** Qwen3.5, Qwen3-VL, Qwen2.5-VL and Gemma 4.
+**Pictures:** Qwen4-35B-A3B, NemoChonk Nano, Qwen3.5, Qwen3-VL, Qwen2.5-VL and Gemma 4.
 
 **Embeddings and reranking:** Qwen3-Embedding and the BERT family (bge, bge-m3, nomic-embed-text, and rerankers).
 
