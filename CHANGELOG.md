@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.7.1
+
+- **Changing a text or code you give it is a good deal faster**: tensrun now guesses up to 48 tokens at a time from what is already in
+  the chat, where it was 14. Tokens a second before and after: on an RTX 5060 Ti, Gemma 4 26B 259 to 440 and Llama-3.1-8B 209 to 346;
+  on an M6 Mac, Gemma 4 E2B 21 to 68 and Llama-3.1-8B 25 to 61. Other replies are as fast as before. `--lookup` sets the most it guesses.
+- **MoE models too big for the card no longer guess ahead**, as it made such replies slower there (Qwen3-30B-A3B 92, and 121 now).
+- **Muse Glimmer takes pictures**, with the picture file (`mmproj-...gguf`) published beside it, or from its Hugging Face folder.
+- **Mistral's models, gpt-oss, Kimi K2 and about twenty others read words with accents and other scripts as they were trained to.** A word with an
+  accented capital could be cut into the wrong pieces.
+- NemoChonk sees a transparent picture on white, and Spark X2.5 follows its publisher's model more closely.
+- On Windows a model downloaded over an SSH connection is found again. It wasn't, where Developer Mode is on.
+- A download is checked while it arrives, so there is no wait at the end.
+- `docs/chat.md` said that guessing never changes a reply, but for MoE models in fast mode. In fast mode it can change the wording of any
+  model's reply a little. In exact mode it's always the same.
+- The comparison with llama.cpp is measured again: on everyday requests, with both programs as they come.
+- `tensrun run` says so when a reply is cut off while the model is still thinking. It printed nothing at all.
+
 ## 0.7.0
 
 New:

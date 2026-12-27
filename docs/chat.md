@@ -168,8 +168,8 @@ The slow part of writing a reply is that the model works out one token (a word, 
 guess the next few, the model can check them all in one go, which takes about as long as working out one. Wrong guesses are
 thrown away.
 
-**You get the same reply with or without guessing**, just sooner. The one exception is an MoE model in fast mode, where it can
-change now and then.
+**In exact mode you get the same reply with or without guessing**, just sooner. In fast mode the wording can come out a little
+different, where the model had two words about as likely as each other. It's still the model's own choice each time.
 
 There are several ways to guess. The first is always on, and the rest are there to try.
 
@@ -178,18 +178,18 @@ There are several ways to guess. The first is always on, and the rest are there 
 tensrun looks back for the last place the same few words came up, and guesses that what followed will follow again. It costs
 next to nothing, and it's great for things like "here's my code, change this name", where most of the reply is a copy.
 
-In tokens a second, without and with it, on an RTX 5060 Ti:
+In tokens a second, without and with it, on an RTX 5060 Ti (three replies of each kind):
 
-| model | mode | a 300-token essay | returning a 50-line module with one name changed |
+| model | mode | answering a question | giving a text back with a few changes |
 |---|---|---|---|
-| Llama-3.1-8B Q4_K_M | exact | 73.6 / 73.3 | 72.6 / 152 |
-| Llama-3.1-8B Q4_K_M | fast | 82.0 / 82.7 | 81.2 / 248 |
-| Qwen3.5-0.8B Q4_K_M | exact | 377 / 367 | 396 / 905 |
-| Qwen3.5-0.8B Q4_K_M | fast | 410 / 408 | 434 / 1,331 |
+| Llama-3.1-8B Q4_K_M | fast | 84 / 85 | 83 / 338 |
+| Llama-3.1-8B Q4_K_M | exact | 74 / 74 | 72 / 123 |
+| Qwen3.5-4B BF16 | fast | 46 / 46 | 45 / 255 |
+| Qwen3.5-0.8B Q4_K_M | fast | 472 / 464 | 469 / 998 |
 
-`--lookup 0` turns it off, and `--lookup N` sets how many tokens it guesses at a time (14 if you don't say). It turns itself
-off, and tells you, when checking guesses would cost more than it saves. That's exact mode with a model that isn't wholly on
-the card, and MoE models that aren't wholly on the card.
+`--lookup 0` turns it off, and `--lookup N` sets how many tokens it guesses at a time (48 if you don't say, and never more than
+14 in exact mode). It turns itself off when checking guesses would cost more than it saves. That's exact mode with a model that
+isn't wholly on the card, and MoE models that aren't wholly on the card.
 
 ### With a smaller model
 

@@ -18,6 +18,7 @@ use std::io::{Read, Write};
 
 use crate::target::Part;
 use tensapi::chat::{ChatMessage, ChatRequest, ToolCall};
+use tensapi::common::FinishReason;
 
 use crate::cli::RunArgs;
 use crate::target::{self, Target};
@@ -220,6 +221,9 @@ pub fn run(args: &RunArgs, verbose: bool) -> Result<(), String> {
         let _ = writeln!(stdout, "{}", call_line(call));
     }
     let _ = stdout.flush();
+    if let Some(note) = cut_short(&outcome, args.reasoning) {
+        eprintln!("{}", style::wrap(&note, "", style::width(style::Stream::Stderr)));
+    }
     if verbose && let Some(usage) = &outcome.usage {
         let cached = usage.prompt_tokens_details.as_ref().map_or(0, |d| d.cached_tokens);
         let speed = outcome.timings.get("predicted_per_second").and_then(serde_json::Value::as_f64);
@@ -239,9 +243,49 @@ pub fn run(args: &RunArgs, verbose: bool) -> Result<(), String> {
     Ok(())
 }
 
+/// What to say of a reply that ended at its limit before the model had answered, which would otherwise be no output at all.
+fn cut_short(outcome: &target::Outcome, reasoning_shown: bool) -> Option<String> {
+    let cut = outcome.finish_reason == Some(FinishReason::Length);
+    if !cut || !outcome.content.trim().is_empty() || !outcome.tool_calls.is_empty() {
+        return None;
+    }
+    let tokens = outcome.usage.as_ref().map_or(String::new(), |u| format!(" after {} tokens", u.completion_tokens));
+    let mut note = match outcome.reasoning.is_empty() {
+        true => format!("The reply was cut off{tokens}, before any answer."),
+        false => format!("The reply was cut off{tokens}, while the model was still thinking, so there is no answer."),
+    };
+    note.push_str(" A larger --max-tokens (or --ctx) leaves room for one");
+    note.push_str(if outcome.reasoning.is_empty() || reasoning_shown {
+        "."
+    } else {
+        ", and --reasoning shows the thinking."
+    });
+    Some(note)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A reply that ends at its limit inside the thinking says so; one with any answer, or that ended by itself, does not.
+    #[test]
+    fn a_reply_cut_off_before_its_answer_says_so() {
+        let outcome = |reasoning: &str, content: &str, finish| target::Outcome {
+            reasoning: reasoning.into(),
+            content: content.into(),
+            tool_calls: Vec::new(),
+            finish_reason: Some(finish),
+            usage: None,
+            timings: serde_json::Value::Null,
+        };
+        let thinking = cut_short(&outcome("Let me see", "", FinishReason::Length), false).unwrap();
+        assert!(thinking.contains("still thinking") && thinking.contains("--max-tokens"), "{thinking}");
+        assert!(thinking.contains("--reasoning"), "{thinking}");
+        assert!(!cut_short(&outcome("Let me see", "", FinishReason::Length), true).unwrap().contains("--reasoning"));
+        assert!(!cut_short(&outcome("", "", FinishReason::Length), false).unwrap().contains("thinking"));
+        assert!(cut_short(&outcome("Let me see", "Hel", FinishReason::Length), false).is_none());
+        assert!(cut_short(&outcome("", "", FinishReason::Stop), false).is_none());
+    }
 
     /// A picture goes to a server as base64 in a `data:` URL, before the prompt.
     #[test]

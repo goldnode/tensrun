@@ -14,29 +14,68 @@ There are plenty of good ways to run models at home, so here's how tensrun fits 
 
 ## Speeds
 
-tensrun 0.5.2 and llama.cpp (b13598) on the same files:
+These are tensrun 0.7.1 and llama.cpp (build b13729, 27 December 2026), given the same files and the same nine requests: three fresh
+questions, three about a page of text, and three that ask for a page of text or code back with a few changes. I've shown each kind
+separately, because it makes a big difference.
+
+Both can guess ahead when a reply repeats what's already in the chat. tensrun does it unless you tell it not to. llama.cpp doesn't
+unless you ask, so it has two columns: as it comes, and with its better guessing option for each result.
+
+**Models that fit on the graphics card,** writing speed in tokens a second, tensrun / llama.cpp / llama.cpp guessing ahead:
 
 <!-- speed:tensrun -->
-(Measured 2026-12-24 on a mid-range RTX 50 series GPU (16 GB) and an 8-core 10th-generation Intel desktop CPU; tokens per second.)
+| | a question | about a document | changing a text |
+|---|---|---|---|
+| Gemma 4 26B, gnde IQ4_XS | 111 / 111 / 111 | 109 / 109 / 109 | **396** / 108 / 335 |
+| Gemma 4 12B, gnde Q4_K_M | 51 / 50 / 50 | **53** / 50 / 49 | **285** / 49 / 211 |
+| gpt-oss-20b | 138 / 129 / 141 | **140** / 127 / 126 | **270** / 127 / 233 |
+| Llama-3.1-8B Q4_K_M | 85 / 84 / 83 | **93** / 83 / 84 | **338** / 83 / 253 |
 
-| | generation, exact / fast / llama.cpp | 500-token prompt, exact / fast / llama.cpp |
-|---|---|---|
-| Qwen2.5-0.5B Q4_K_M, GPU | 525 / 670 / 601 | 10,697 / 44,569 / 26,793 |
-| Llama-3.2-1B Q4_K_M, GPU | 356 / 425 / 412 | 4,659 / 24,146 / 22,830 |
-| Llama-3.1-8B Q4_K_M, GPU | 72.3 / 82.7 / 83.7 | 664 / 3,634 / 3,638 |
-| gpt-oss-20b, GPU | 112 / 140 / 134 | 1,021 / 4,830 / 4,908 |
-| Qwen3-30B-A3B Q4_K_M, larger than the GPU | 123 / 145 / 138 | 644 / 1,023 / 1,359 |
-| Qwen2.5-32B Q4_K_M, larger than the GPU | 5.1 / 5.5 / 5.7 | 129 / 425 / 442 |
-| Llama-3.2-1B Q4_K_M, CPU (8 threads) | 30.6 / 33.9 / 33.5 | 139 / 350 / 330 |
+**MoE models too big for the card.** Here llama.cpp has `--moe-cache-fit` on, which helps it a lot, so turn it on if you use it. tensrun
+doesn't guess ahead with these, as it would be slower:
+
+| | a question | about a document | changing a text |
+|---|---|---|---|
+| Nemotron 3.5 Lightning 30B UD-Q4_K_M | **63** / 44 / 44 | **63** / 42 / 41 | **63** / 42 / 34 |
+| Qwen3-30B-A3B Q4_K_M | **145** / 124 / 123 | **135** / 124 / 113 | **122** / 105 / 95 |
+| Qwen4-35B-A3B Q3_K_XL | 79 / 83 / **84** | 78 / 83 / **84** | 75 / 80 / **84** |
+| Gemma 4 26B, gnde IQ4_XS, with 7 GB of the card free | **71** / 42 / 42 | **71** / 41 / 41 | **75** / 43 / 64 |
+
+**Without a graphics card** (8 threads):
+
+| | a question | about a document | changing a text |
+|---|---|---|---|
+| Llama-3.2-1B Q4_K_M | 36 / 35 / 35 | **39** / 34 / 34 | 69 / 34 / 66 |
 <!-- speed:end -->
 
-So in fast mode there isn't much between them. tensrun is a little quicker at writing on some and a little slower on others, and
-llama.cpp is a third faster at reading a prompt with Qwen3-30B-A3B. Exact mode writes at 84 to 91% of llama.cpp's speed, and is a good
-deal slower at reading prompts. That's the price of getting the same answer on every device.
+(Measured on 27 December 2026 with an RTX 5060 Ti (16 GB) and an 8-core 10th-generation Intel desktop processor. Bold is where one is
+at least 5% ahead of the other's best.)
 
-I've tried to give llama.cpp its best settings. For Qwen3-30B-A3B that's `--moe-cache-fit`, which makes a big difference (83 to 138
-tokens a second), so it's worth turning on if you use it. For Qwen2.5-32B it's as many layers on the card as fit. tensrun works out its
-own. Guessing ahead was turned off in tensrun, as it can make a test like this look better than it is.
+So for a fresh question there isn't much between them, unless the model is too big for your card. For changing text or code, tensrun is a
+good deal faster. With Qwen4, llama.cpp is ahead.
+
+Reading what you send it, in tokens a second for the document requests, tensrun / llama.cpp, each at its best:
+
+| | |
+|---|---|
+| Gemma 4 26B, gnde IQ4_XS | 2,820 / 2,647 |
+| Gemma 4 12B, gnde Q4_K_M | 1,875 / 1,674 |
+| gpt-oss-20b | 4,217 / 3,595 |
+| Llama-3.1-8B Q4_K_M | 3,717 / 3,641 |
+| Nemotron 3.5 Lightning 30B UD-Q4_K_M | 299 / 212 |
+| Qwen3-30B-A3B Q4_K_M | 755 / 878 |
+| Qwen4-35B-A3B Q3_K_XL | 581 / 646 |
+
+These were all with normal settings: fast mode, and nothing learned from earlier chats. llama.cpp's guessing options were
+`--spec-default` and `--spec-type ngram-simple`. Guessing ahead didn't hurt the
+changed texts: 23 of the 24 came out word for word the same as without it, and the other one had as many mistakes either way.
+
+### Exact mode
+
+[Exact mode](chat.md) gives the same answer on every device, and you pay for that in speed. With Llama-3.1-8B it writes at 74
+tokens a second (85 in fast mode), changes a text at 123 (338), and reads at 660 (3,717). Most people won't need it, so it's off unless you ask.
+
+### Hugging Face folders
 
 A Hugging Face model folder (BF16) writes at 92 to 100% of llama.cpp's speed on the same weights converted to GGUF, and at 1.2
 to 7.5 times the speed of Hugging Face's transformers.

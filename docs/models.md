@@ -86,7 +86,7 @@ listed, but tensrun can't open them.
 - DeepSeek-V4 and V4.1 and GLM-5.3-Flash. I've only been able to check these three on tiny models with the same structure,
   as the real ones are too big for my machines
 
-**Pictures:** Qwen4-35B-A3B, NemoChonk Nano, Qwen3.5, Qwen3-VL, Qwen2.5-VL and Gemma 4.
+**Pictures:** Qwen4-35B-A3B, NemoChonk Nano, Muse Glimmer 1.5, Qwen3.5, Qwen3-VL, Qwen2.5-VL and Gemma 4.
 
 **Embeddings and reranking:** Qwen3-Embedding and the BERT family (bge, bge-m3, nomic-embed-text, and rerankers).
 

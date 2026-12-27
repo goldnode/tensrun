@@ -4105,7 +4105,7 @@ SOFTWARE.
 ```
 
 ====================================================================================================
-tenslib 0.6.0
+tenslib 0.6.1
 licence: MIT OR Apache-2.0
 https://github.com/tenslib/tenslib
 ====================================================================================================
@@ -4488,7 +4488,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ====================================================================================================
-tenstok 0.4.0
+tenstok 0.4.1
 licence: MIT OR Apache-2.0
 https://github.com/tenslib/tenstok
 ====================================================================================================
@@ -4626,9 +4626,6 @@ LICENSE-APACHE.
   `encoder.py`), which every byte-level vocabulary is written with.
 - A SentencePiece vocabulary and its normalization map (`precompiled_charsmap`) are SentencePiece's
   (https://github.com/google/sentencepiece, Apache License 2.0).
-- llama.cpp runs some of its split patterns with the C++ standard library's `std::regex`. `src/split/stl.rs` gives
-  what GCC's libstdc++ gives for them (its ECMAScript grammar and its match iteration), which was read to find out
-  what that is.
 
 ====================================================================================================
 terminal_size 0.4.4

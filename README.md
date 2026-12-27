@@ -7,6 +7,8 @@ through an OpenAI-style API. It's one program that loads the model itself, so th
 - Uses an **NVIDIA GPU** (Windows and Linux) or **Apple silicon** (Mac) by itself, and the processor where there is
   neither.
 - Runs models **larger than your graphics card**, with the rest in system memory.
+- **Quick at changing things.** Give it a letter or some code and ask for a change, and it copies the parts that stay the same
+  several times faster than it writes. (MoE models have to fit on the card for this.)
 - **Private.** Models run on your computer, and nothing from your chats is kept on disk unless you turn learning on.
 
 ## Why this exists
@@ -42,9 +44,9 @@ irm https://tensrun.org/install.ps1 | iex
 In PowerShell:
 
 ```powershell
-Invoke-WebRequest https://github.com/goldnode/tensrun/releases/download/v0.7.0/tensrun-0.7.0-win32-x64.zip -OutFile tensrun.zip
+Invoke-WebRequest https://github.com/goldnode/tensrun/releases/download/v0.7.1/tensrun-0.7.1-win32-x64.zip -OutFile tensrun.zip
 Expand-Archive tensrun.zip -DestinationPath .
-cd tensrun-0.7.0-win32-x64
+cd tensrun-0.7.1-win32-x64
 .\tensrun.exe devices
 ```
 
@@ -71,18 +73,18 @@ curl -fsSL https://tensrun.org/install.sh | sh
 In Terminal. Apple silicon (M1 and later):
 
 ```bash
-curl -L https://github.com/goldnode/tensrun/releases/download/v0.7.0/tensrun-0.7.0-darwin-arm64.tar.gz | tar xz
+curl -L https://github.com/goldnode/tensrun/releases/download/v0.7.1/tensrun-0.7.1-darwin-arm64.tar.gz | tar xz
 sudo mkdir -p /usr/local/bin
-sudo mv tensrun-0.7.0-darwin-arm64/tensrun /usr/local/bin/
+sudo mv tensrun-0.7.1-darwin-arm64/tensrun /usr/local/bin/
 tensrun devices
 ```
 
 Intel (runs on the processor only):
 
 ```bash
-curl -L https://github.com/goldnode/tensrun/releases/download/v0.7.0/tensrun-0.7.0-darwin-x64.tar.gz | tar xz
+curl -L https://github.com/goldnode/tensrun/releases/download/v0.7.1/tensrun-0.7.1-darwin-x64.tar.gz | tar xz
 sudo mkdir -p /usr/local/bin
-sudo mv tensrun-0.7.0-darwin-x64/tensrun /usr/local/bin/
+sudo mv tensrun-0.7.1-darwin-x64/tensrun /usr/local/bin/
 tensrun devices
 ```
 
@@ -123,8 +125,8 @@ sudo apt install tensrun
 Unpack the archive:
 
 ```bash
-curl -L https://github.com/goldnode/tensrun/releases/download/v0.7.0/tensrun-0.7.0-linux-x64.tar.gz | tar xz
-sudo mv tensrun-0.7.0-linux-x64/tensrun /usr/local/bin/
+curl -L https://github.com/goldnode/tensrun/releases/download/v0.7.1/tensrun-0.7.1-linux-x64.tar.gz | tar xz
+sudo mv tensrun-0.7.1-linux-x64/tensrun /usr/local/bin/
 tensrun devices
 ```
 
