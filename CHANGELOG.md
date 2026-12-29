@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.2
+
+- **Macs are a good deal faster at changing a text you give them**, and at reading short messages. On an M6, Gemma 4 E2B gives a text back
+  with changes at 118 tokens a second, where it was 68. Guessing ahead no longer slows down new writing.
+- **Macs from before the M5 should read prompts much faster**, with most kinds of quantised file. With many of them they were hardly faster at
+  reading than at writing. (Tried on an M6 with its newest hardware turned off, not on an older Mac yet.)
+- **gpt-oss is much faster on an NVIDIA card that can't hold all of it.** With 9 GB free on an RTX 5060 Ti, gpt-oss-20b writes at 121 tokens a
+  second where it was 52, and reads 4,000 tokens at 3,468 where it was 413.
+- **Nemotron 3.5 Lightning reads long prompts about twice as fast** where it doesn't all fit on the card (488 to 1,000 tokens a second on the same
+  card). It writes 3 to 5% slower, as some of the card is kept for that.
+- **Inkling-2-Mini is a good deal faster on an NVIDIA card that can't hold all of it**, both writing and reading long prompts. On an RTX
+  5060 Ti with 10 GB free, tokens a second before and after: writing 18 to 35, reading 4,000 tokens 100 to 665.
+
 ## 0.7.1
 
 - **Changing a text or code you give it is a good deal faster**: tensrun now guesses up to 48 tokens at a time from what is already in

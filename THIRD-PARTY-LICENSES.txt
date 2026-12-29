@@ -3957,7 +3957,7 @@ SOFTWARE.
   forms in `src/wire/known.rs` and the templates of the tests were written for this library.
 
 ====================================================================================================
-tensformats 0.4.0
+tensformats 0.4.1
 licence: MIT OR Apache-2.0
 https://github.com/tenslib/tensformats
 ====================================================================================================
@@ -4105,7 +4105,7 @@ SOFTWARE.
 ```
 
 ====================================================================================================
-tenslib 0.6.1
+tenslib 0.6.2
 licence: MIT OR Apache-2.0
 https://github.com/tenslib/tenslib
 ====================================================================================================
@@ -4333,7 +4333,7 @@ The decoders in `src/quant/` and the fast products in `src/packing.rs` and `src/
 compute what ggml and llama.cpp compute for the same bytes.
 
 ====================================================================================================
-tensmath-metal 0.2.0
+tensmath-metal 0.2.1
 licence: MIT OR Apache-2.0
 https://github.com/tensmath/tensmath-metal
 ====================================================================================================
