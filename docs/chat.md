@@ -72,7 +72,7 @@ those parts out instead, and that is where it slows down.
 
 With an MoE model on an NVIDIA card, tensrun also sets some of the card's memory aside for the experts it's using. A word
 mostly needs the same experts as the words before it, so the card ends up doing most of the work. On a 16 GB card,
-Qwen3-30B-A3B writes 143 tokens a second this way, against 78 without. `--expert-store off` turns that off, and
+Qwen3-30B-A3B writes 147 tokens a second this way, against 70 without. `--expert-store off` turns that off, and
 `--expert-store <GiB>` sets how much memory it gets.
 
 ## Fast mode and exact mode

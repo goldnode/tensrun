@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.3
+
+- **GLM-4.7-Flash, DeepSeek-V2 and Ling 3.0 read long prompts much faster** on an RTX 30 series card or later. On an RTX 5060 Ti, with prompts
+  of 3,600 to 3,900 tokens, tokens a second before and after: GLM 861 to 2,180 with 15 GB free and 741 to 1,736 with 11, DeepSeek-V2-Lite 2,900 to
+  6,010, and Ling-3.0-tiny 6,070 to 9,880. GLM also writes faster after a long prompt (56 to 76 with 15 GB free).
+
 ## 0.7.2
 
 - **Macs are a good deal faster at changing a text you give them**, and at reading short messages. On an M6, Gemma 4 E2B gives a text back

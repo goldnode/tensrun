@@ -1072,9 +1072,9 @@ dependencies = [
 
 [[package]]
 name = "tenslib"
-version = "0.6.2"
+version = "0.6.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c37318749e37a23aa378ec35055db2ad1ea731f815ac9676fe3202dd8220cfce"
+checksum = "f8eb3511cb4cc9eebaa0f794be40c1546f4cdf69a18ae899511b3939326fcc3e"
 dependencies = [
  "fancy-regex",
  "half",
@@ -1148,7 +1148,7 @@ dependencies = [
 
 [[package]]
 name = "tensrun"
-version = "0.7.2"
+version = "0.7.3"
 dependencies = [
  "clap",
  "ctrlc",
