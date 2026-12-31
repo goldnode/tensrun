@@ -1,0 +1,80 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH tensrun-rerank 1  tensrun "tensrun manual"
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.SH NAME
+tensrun\-rerank \- Score documents against a query with a reranking model
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.SH SYNOPSIS
+\fBtensrun rerank\fR [\fB\-m\fR|\fB\-\-model\fR] [\fB\-\-download\fR] [\fB\-\-device\fR] [\fB\-\-mode\fR] [\fB\-\-gpu\-memory\fR] [\fB\-\-expert\-store\fR] [\fB\-\-threads\fR] [\fB\-\-threads\-batch\fR] [\fB\-\-ctx\fR] [\fB\-\-lenient\fR] [\fB\-\-api\fR] [\fB\-\-api\-key\fR] [\fB\-\-top\-n\fR] [\fB\-v\fR|\fB\-\-verbose\fR]... [\fB\-q\fR|\fB\-\-quiet\fR] [\fB\-\-color\fR] [\fB\-\-log\-level\fR] [\fB\-h\fR|\fB\-\-help\fR] <\fIQUERY\fR> <\fIDOCUMENT\fR> 
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.SH DESCRIPTION
+Score documents against a query with a reranking model (a cross\-encoder such as a bge reranker): one line of JSON for each document, best first: its index and score.
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.SH OPTIONS
+.TP
+\fB\-m\fR, \fB\-\-model\fR \fI<MODEL>\fR
+The model: a .gguf file or a Hugging Face model directory, or a name as for chat (an id from `tensrun models`, a few words of one, a nickname, a Hugging Face repository). Needed unless \-\-api names a server.
+.TP
+\fB\-\-download\fR
+Download the model from the Hugging Face Hub if \-\-model names a repository that is not on this machine
+.TP
+\fB\-\-device\fR \fI<DEVICE>\fR [default: auto]
+Where to run: `auto` (an NVIDIA GPU if there is one, else the CPU), `cpu`, or `cuda:N`
+.TP
+\fB\-\-mode\fR \fI<MODE>\fR [default: fast]
+`fast`, `exact` or `fp4`: as for chat (`tensrun chat \-\-help`)
+.TP
+\fB\-\-gpu\-memory\fR \fI<GIB>\fR
+The most GPU memory to use for the model, in GiB. Default: what is free on the GPU
+.TP
+\fB\-\-expert\-store\fR \fI<auto|off|GIB>\fR [default: auto]
+GPU memory for the experts in use: `auto`, `off` or GiB, as for chat (`tensrun chat \-\-help`)
+.TP
+\fB\-\-threads\fR \fI<THREADS>\fR
+CPU threads to compute with. Default: half the logical CPUs, rounded up
+.TP
+\fB\-\-threads\-batch\fR \fI<THREADS>\fR
+CPU threads for passes over several tokens. Default: \-\-threads when that is given
+.TP
+\fB\-\-ctx\fR \fI<CTX>\fR
+Context length in tokens, for a language model made for embeddings or reranking: the longest text (with the query, for reranking). Default: as for chat.
+.TP
+\fB\-\-lenient\fR
+Accept files that break rules of their format, where the file can still be read, and warn instead of stopping. By default such a file is refused.
+.TP
+\fB\-\-api\fR \fI<URL>\fR
+Ask this server and load no model here: its base address, `http://host:port/v1` (or https, or `unix:/path/to/socket`). \-m then names the model to the server.
+.TP
+\fB\-\-api\-key\fR \fI<KEY>\fR
+The key the server asks for. Default: the TENSRUN_API_KEY environment variable; for OpenAI\*(Aqs own API (`https://api.openai.com`) OPENAI_API_KEY as well, which is never sent to another server.
+.TP
+\fB\-\-top\-n\fR \fI<N>\fR
+How many results to give, best first. Default: all
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+Say more about what tensrun is doing: \-v what it decided (for a command that runs a model: where it runs, the context, every automatic recovery; for `models`: where it looked), \-vv why (the figures behind each decision), \-vvv step by step. Without it, only warnings.
+.TP
+\fB\-q\fR, \fB\-\-quiet\fR
+Show only the results (replies, lists), warnings and errors: no loading progress, model summary, speed line or download progress.
+.TP
+\fB\-\-color\fR \fI<WHEN>\fR [default: auto]
+Colour: auto (on a terminal, unless NO_COLOR is set), always or never. Without colour a reply\*(Aqs reasoning is shown with the model\*(Aqs own markers rather than dimmed.
+.TP
+\fB\-\-log\-level\fR \fI<LEVEL>\fR
+How much to say, by name: off, error, warn (the default), info, debug or trace. Overrides \-v; the TENSRUN_LOG environment variable sets it too.
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help (see a summary with \*(Aq\-h\*(Aq)
+.TP
+<\fIQUERY\fR>
+The query
+.TP
+<\fIDOCUMENT\fR>
+The documents to score against it
+.SH "SEE ALSO"
+The guide, with examples: https://github.com/goldnode/tensrun

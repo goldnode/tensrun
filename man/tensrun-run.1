@@ -1,0 +1,182 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH tensrun-run 1  tensrun "tensrun manual"
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.SH NAME
+tensrun\-run \- Answer one prompt and leave (for scripts)
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.SH SYNOPSIS
+\fBtensrun run\fR [\fB\-m\fR|\fB\-\-model\fR] [\fB\-\-download\fR] [\fB\-\-device\fR] [\fB\-\-mode\fR] [\fB\-\-gpu\-memory\fR] [\fB\-\-expert\-store\fR] [\fB\-\-draft\fR] [\fB\-\-draft\-max\fR] [\fB\-\-lookup\fR] [\fB\-\-draft\-table\fR] [\fB\-\-learn\fR] [\fB\-\-no\-learn\fR] [\fB\-\-mtp\fR] [\fB\-v\fR|\fB\-\-verbose\fR]... [\fB\-\-cache\-type\-k\fR] [\fB\-q\fR|\fB\-\-quiet\fR] [\fB\-\-cache\-type\-v\fR] [\fB\-\-color\fR] [\fB\-\-log\-level\fR] [\fB\-\-prompt\-cache\-disk\fR] [\fB\-\-threads\fR] [\fB\-\-threads\-batch\fR] [\fB\-\-ctx\fR] [\fB\-\-chat\-template\fR] [\fB\-\-mmproj\fR] [\fB\-\-temp\fR] [\fB\-\-top\-k\fR] [\fB\-\-top\-p\fR] [\fB\-\-min\-p\fR] [\fB\-\-repeat\-penalty\fR] [\fB\-\-repeat\-last\-n\fR] [\fB\-\-typical\-p\fR] [\fB\-\-top\-n\-sigma\fR] [\fB\-\-dynatemp\-range\fR] [\fB\-\-mirostat\fR] [\fB\-\-mirostat\-tau\fR] [\fB\-\-mirostat\-eta\fR] [\fB\-\-seed\fR] [\fB\-\-lenient\fR] [\fB\-\-api\fR] [\fB\-\-api\-key\fR] [\fB\-\-keep\fR] [\fB\-\-system\fR] [\fB\-\-max\-tokens\fR] [\fB\-\-reasoning\fR] [\fB\-\-json\-schema\fR] [\fB\-\-grammar\fR] [\fB\-\-tools\fR] [\fB\-\-tool\-choice\fR] [\fB\-\-image\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fIPROMPT\fR] 
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.SH DESCRIPTION
+Answer one prompt and leave: the prompt from the command line or from standard input, the reply on standard output and nothing else. For scripts.
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.SH OPTIONS
+.TP
+\fB\-m\fR, \fB\-\-model\fR \fI<MODEL>\fR
+The model: a .gguf file or a Hugging Face model directory (config.json, *.safetensors, tokenizer.json), or a name: an id from `tensrun models`, a few words of one ("qwen3 0.6 q8"), a nickname from tenstag\*(Aqs configuration, or a Hugging Face repository `org/name[:quant]`. Without it, `chat` lists the models on this machine to choose from (on a terminal), `serve` loads each model when a request names it, and `run` needs one (or \-\-api).
+.TP
+\fB\-\-download\fR
+Download the model from the Hugging Face Hub if \-\-model (or \-\-draft) names a repository that is not on this machine.
+.TP
+\fB\-\-device\fR \fI<DEVICE>\fR [default: auto]
+Where to run: `auto` (the GPU this program drives if there is one, else the CPU), `cpu`, `cuda:N` for a particular NVIDIA GPU (`tensrun devices` lists them), or `metal` for a Mac\*(Aqs GPU (a build for Apple GPUs). In the exact mode replies are the same on every device.
+.TP
+\fB\-\-mode\fR \fI<MODE>\fR [default: fast]
+fast, exact (the same reply on every device) or fp4
+
+`fast` (the default): rounds the inputs of the matrix products to 8 bits per block, for speed (prompts about five times as fast as exact on a GPU); replies differ a little between devices. `exact`: exact float32 arithmetic, the same reply on every device and however the model is split. `fp4`: the fast mode, with prompts read in 4 bits for NVFP4 and MXFP4 model files on an RTX 50 series GPU (their products two to three times as fast; replies a little further from exact). The README explains them.
+.TP
+\fB\-\-gpu\-memory\fR \fI<GIB>\fR
+The most GPU memory to use for the model, in GiB (for example 6 or 2.5): its weights and, when the whole model runs there, its KV cache. Weights beyond it stay on the CPU, and the model still runs, more slowly. Default: what is free on the GPU.
+.TP
+\fB\-\-expert\-store\fR \fI<auto|off|GIB>\fR [default: auto]
+GPU memory for the experts in use, for a mixture of experts larger than the GPU: auto, off, or GiB
+
+A mixture of experts too large for an NVIDIA GPU keeps some of its experts in CPU memory, where the CPU computes them. With `auto` (the default) tensrun keeps the experts a reply is using on the GPU, in memory taken from the rest of the model, where it predicts that to be faster: replies are faster, and the model takes more CPU memory. `off` keeps whole parts of the model on the GPU instead; a number is that much GPU memory for the experts in use, in GiB. In the fast mode a reply can then depend on what was said before it; the exact mode\*(Aqs replies are the same either way.
+.TP
+\fB\-\-draft\fR \fI<MODEL>\fR
+A smaller model of the same family (the same vocabulary) that proposes a few tokens at a time for the model to check in one step: speculative decoding. The reply is the same, token for token in the exact mode; only faster where the model is slow to step (a large dense model, or one larger than the GPU). Not used, with a warning, where it would not help or cannot work (see the README). Also a Gemma 4 assistant, or a file of the model\*(Aqs MTP block alone (unsloth\*(Aqs mtp\-*.gguf), which drafts as \-\-mtp does.
+.TP
+\fB\-\-draft\-max\fR \fI<N>\fR [default: 3]
+The most tokens the draft model proposes at a time
+.TP
+\fB\-\-lookup\fR \fI<N>\fR [default: 48]
+Prompt lookup: the tokens that followed the last time the reply\*(Aqs latest few tokens appeared in the conversation are proposed for the model to check several at a time, as a draft model\*(Aqs are. Two to three times faster where a reply repeats what is already there (editing code or text, quoting, rewriting), and about as fast elsewhere; the reply is the same, token for token in the exact mode. N is the most proposed at a time; 0 turns it off. A draft model (\-\-draft) proposes instead.
+.TP
+\fB\-\-draft\-table\fR \fI<FILE>\fR
+A draft table (a .tdt file) to propose from where prompt lookup has nothing to propose: the model\*(Aqs most frequent next tokens after a few tokens, learnt from its own replies. Without this, the model file\*(Aqs own table is used, else `<model name>.tdt` beside the file, else `draft\-table.tdt` in its directory; `off` uses none. A table made for another model is passed over. The reply is the same. Used in the fast mode only: in the exact mode it gains too little.
+.TP
+\fB\-\-learn\fR
+Learn from your chats this run, to answer faster later, whatever tensrun\*(Aqs config file says: keep the beginnings of long prompts seen twice (so they are not read again) and a draft table of the phrases this model often writes to you, in tensrun\*(Aqs cache directory, readable by you alone. Off unless you turn it on: asked once at the first chat at a terminal and kept in the config file (`learn = true`). `tensrun cache` shows what is kept, `tensrun cache clear` removes it.
+.TP
+\fB\-\-no\-learn\fR
+Keep nothing from your chats on disk this run, whatever tensrun\*(Aqs config file says
+.TP
+\fB\-\-mtp\fR [\fI<N>\fR]
+Speculative decoding with the model\*(Aqs own MTP block, where its file keeps one (Qwen 3.5, 3.6 and Qwen4 files with "MTP" in their name): N proposed at a time (3 when N is not given). The reply is the same, token for token in the exact mode. A draft model (\-\-draft) proposes instead; a file of the MTP block alone, beside the model, is given as \-\-draft.
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+Say more about what tensrun is doing: \-v what it decided (for a command that runs a model: where it runs, the context, every automatic recovery; for `models`: where it looked), \-vv why (the figures behind each decision), \-vvv step by step. Without it, only warnings.
+.TP
+\fB\-\-cache\-type\-k\fR \fI<TYPE>\fR
+How the KV cache stores keys: f16 (2 bytes a value), q8_0 (about half the memory) or q4_0 (about a quarter). A quantised cache holds a longer context in the same GPU memory, and long conversations slow down less, at a small cost in quality. Taken in the fast mode with the whole model on the GPU; elsewhere f16. Default: q8_0 where it can be taken (with neither option given), else f16.
+.TP
+\fB\-q\fR, \fB\-\-quiet\fR
+Show only the results (replies, lists), warnings and errors: no loading progress, model summary, speed line or download progress.
+.TP
+\fB\-\-cache\-type\-v\fR \fI<TYPE>\fR
+How the KV cache stores values: as \-\-cache\-type\-k. Given alone, the other is f16
+.TP
+\fB\-\-color\fR \fI<WHEN>\fR [default: auto]
+Colour: auto (on a terminal, unless NO_COLOR is set), always or never. Without colour a reply\*(Aqs reasoning is shown with the model\*(Aqs own markers rather than dimmed.
+.TP
+\fB\-\-log\-level\fR \fI<LEVEL>\fR
+How much to say, by name: off, error, warn (the default), info, debug or trace. Overrides \-v; the TENSRUN_LOG environment variable sets it too.
+.TP
+\fB\-\-prompt\-cache\-disk\fR \fI<GIB>\fR [default: 10]
+With learning on (\-\-learn), the most disk, in GiB, for prompts kept between runs (every model\*(Aqs together): a prompt whose beginning (1,000 tokens or more: an agent\*(Aqs instructions, a document) has been seen before is kept in tensrun\*(Aqs cache directory (`$XDG_CACHE_HOME/tensrun/prompts`, else `~/.cache/tensrun/prompts`), written in the background, and a later prompt that begins the same way starts from it instead of reading it again. The least recently used go beyond the limit; `tensrun cache clear` removes them all. 0 keeps none. Without learning, nothing is kept.
+.TP
+\fB\-\-threads\fR \fI<THREADS>\fR
+CPU threads to compute with. Default: half the logical CPUs, rounded up, which on most machines is one per physical core; on Apple silicon, one per performance core.
+.TP
+\fB\-\-threads\-batch\fR \fI<THREADS>\fR
+CPU threads for prompts and other passes over several tokens. Default: \-\-threads when that is given; otherwise the default of \-\-threads, and on Apple silicon every core.
+.TP
+\fB\-\-ctx\fR \fI<CTX>\fR
+Context length in tokens. Default: the model\*(Aqs training context, capped at 8192, and on a GPU smaller (down to 2048) when that lets the whole model and its cache fit there.
+.TP
+\fB\-\-chat\-template\fR \fI<CHAT_TEMPLATE>\fR
+A file holding a chat template (Jinja) to use instead of the model\*(Aqs own
+.TP
+\fB\-\-mmproj\fR \fI<FILE>\fR
+The model\*(Aqs projector file (its vision tower, a GGUF named mmproj\-...), for showing it pictures. Not needed where the projector lies in the model\*(Aqs folder and is surely the model\*(Aqs, or the model is a Hugging Face directory that holds its own tower: tensrun then takes it on its own when a picture comes. Qwen3.5\*(Aqs, Qwen3\-VL\*(Aqs, Qwen2.5\-VL\*(Aqs and Gemma 4\*(Aqs so far.
+.TP
+\fB\-\-temp\fR \fI<TEMP>\fR
+Sampling temperature; 0 always picks the most likely token
+.TP
+\fB\-\-top\-k\fR \fI<TOP_K>\fR
+Keep only the K most likely tokens (0 turns this off)
+.TP
+\fB\-\-top\-p\fR \fI<TOP_P>\fR
+Keep the most likely tokens whose probabilities add up to P (1 turns this off)
+.TP
+\fB\-\-min\-p\fR \fI<MIN_P>\fR
+Drop tokens less likely than P times the most likely one (0 turns this off)
+.TP
+\fB\-\-repeat\-penalty\fR \fI<REPEAT_PENALTY>\fR
+Penalise repeating recent tokens (1 turns this off)
+.TP
+\fB\-\-repeat\-last\-n\fR \fI<REPEAT_LAST_N>\fR
+How many recent tokens the repeat penalty looks at
+.TP
+\fB\-\-typical\-p\fR \fI<TYPICAL_P>\fR
+Locally typical sampling: keep the tokens nearest the average surprise (1: off)
+
+Keep the tokens whose surprise is closest to the average, until their probabilities add up to P ("locally typical" sampling; 1 turns this off).
+.TP
+\fB\-\-top\-n\-sigma\fR \fI<TOP_N_SIGMA>\fR
+Drop tokens more than N standard deviations below the most likely one (\-1 turns this off)
+.TP
+\fB\-\-dynatemp\-range\fR \fI<DYNATEMP_RANGE>\fR
+Let the temperature vary by up to this much either side of \-\-temp: lower when the model is sure, higher when it is not (0 turns this off).
+.TP
+\fB\-\-mirostat\fR \fI<MIROSTAT>\fR
+Mirostat sampling: 0 off, 1 or 2 for its two versions. It replaces the other filters (only the temperature still applies) and steers replies towards a steady level of surprise.
+.TP
+\fB\-\-mirostat\-tau\fR \fI<MIROSTAT_TAU>\fR
+Mirostat\*(Aqs target surprise, in bits. Lower is more focused. Default 5
+.TP
+\fB\-\-mirostat\-eta\fR \fI<MIROSTAT_ETA>\fR
+How fast mirostat corrects towards its target. Default 0.1
+.TP
+\fB\-\-seed\fR \fI<SEED>\fR
+Random seed, for repeatable replies. Default: different each run
+.TP
+\fB\-\-lenient\fR
+Accept files that break rules of their format, where the file can still be read, and warn instead of stopping. By default such a file is refused.
+.TP
+\fB\-\-api\fR \fI<URL>\fR
+Talk to this server and load no model here: its base address, `http://host:port/v1` (or https, or `unix:/path/to/socket`). \-m then names the model to the server, and the options that say how a model runs (device, mode, context ...) are the server\*(Aqs, not read here; sampling options go with each request.
+.TP
+\fB\-\-api\-key\fR \fI<KEY>\fR
+The key the server asks for. Default: the TENSRUN_API_KEY environment variable; for OpenAI\*(Aqs own API (`https://api.openai.com`) OPENAI_API_KEY as well, which is never sent to another server.
+.TP
+\fB\-\-keep\fR [\fI<TIME>\fR]
+Keep the model loaded in the background after this run, for the next one: it leaves when no request has come for this long (`90s`, `10m`, `2h`; 10m when no time is given). The next run with \-\-keep and the same model and settings starts at once. `tensrun ps` lists the models kept, `tensrun stop` ends them.
+.TP
+\fB\-\-system\fR \fI<SYSTEM>\fR
+A system prompt before the prompt
+.TP
+\fB\-\-max\-tokens\fR \fI<MAX_TOKENS>\fR
+The most tokens in the reply. Default: until the model ends its turn or the context is full
+.TP
+\fB\-\-reasoning\fR
+Also show the model\*(Aqs reasoning, on standard error (the reply on standard output is the answer alone)
+.TP
+\fB\-\-json\-schema\fR \fI<SCHEMA|FILE>\fR
+Hold the answer to a JSON schema: the schema itself (it starts with `{`) or a file that holds it. The answer is JSON that fits it, with its properties in the schema\*(Aqs order; a model that reasons still reasons first. `{}` asks for any JSON object.
+.TP
+\fB\-\-grammar\fR \fI<GBNF|FILE>\fR
+Hold the whole reply to a grammar in GBNF (a form of BNF): the grammar itself (it has a `::=`) or a file that holds it. For example \*(Aqroot ::= "yes" | "no"\*(Aq.
+.TP
+\fB\-\-tools\fR \fI<JSON|FILE>\fR
+Tools the model may call: OpenAI\*(Aqs function objects as JSON (one, or a list in `[...]`), or a file that holds them. A call the model makes is printed as a line of JSON, {"name": ..., "arguments": {...}}, after any answer; running the tool is the caller\*(Aqs.
+.TP
+\fB\-\-tool\-choice\fR \fI<auto|required|none|NAME>\fR
+Whether the model calls a tool: auto (it decides; the default), required (it must), none, or the name of the one function it must call.
+.TP
+\fB\-\-image\fR \fI<FILE>\fR
+A picture (PNG or JPEG) to show the model with the prompt; give the option again for more. The model must take pictures: its projector file found beside it or given with \-\-mmproj, or the server asked has one.
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help (see a summary with \*(Aq\-h\*(Aq)
+.TP
+[\fIPROMPT\fR]
+The prompt. Without one, standard input is read to its end
+.SH "SEE ALSO"
+The guide, with examples: https://github.com/goldnode/tensrun

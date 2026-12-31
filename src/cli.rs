@@ -23,16 +23,12 @@ use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand};
 
-/// What `tensrun -V` and `tensrun --version` print after the program's name: the version and who makes it,
-/// `tensrun 0.1.0 (goldnode)`. The version stays the second word, which scripts read.
-const VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), " (goldnode)");
-
 /// Run AI models on your own machine: chat in the terminal, answer scripts, or serve the OpenAI-compatible API.
 ///
 /// tensrun loads the model itself: nothing else to install or start.
 #[derive(Debug, Parser)]
 // Help wrapped to the terminal, at most 100 columns: longer lines are hard to read.
-#[command(name = "tensrun", version = VERSION, about, long_about = None, max_term_width = 100)]
+#[command(name = "tensrun", version, about, long_about = None, max_term_width = 100)]
 pub struct Cli {
     /// What to do.
     #[command(subcommand)]
@@ -887,6 +883,72 @@ mod tests {
     #[test]
     fn the_command_line_is_well_formed() {
         Cli::command().debug_assert();
+    }
+
+    /// man/ holds the manual pages the Linux packages install (`man tensrun`, `man tensrun-chat`), made from the text of `--help`;
+    /// `TENSRUN_WRITE_MAN=1 cargo test manual_pages` writes them. Without the version, so that they change only when the help
+    /// does.
+    #[test]
+    fn the_manual_pages_are_those_of_the_command_line() {
+        fn page(command: &clap::Command, name: &str, pages: &mut Vec<(String, Vec<u8>)>) {
+            let titled = command.clone().name(&*name.to_string().leak()).bin_name(name.replace('-', " "));
+            let man = |c: clap::Command| clap_mangen::Man::new(c).source("tensrun").manual("tensrun manual");
+            let mut text = Vec::new();
+            man(titled.clone()).render_title(&mut text).unwrap();
+            man(titled.clone()).render_name_section(&mut text).unwrap();
+            // Below, a text whose second paragraph says its first again, and more, begins with the second.
+            let once = |text: String| match text.split_once("\n\n") {
+                Some((first, rest)) if first.split([' ', ':']).take(2).eq(rest.split([' ', ':']).take(2)) => {
+                    rest.to_string()
+                }
+                _ => text,
+            };
+            let titled = match titled.get_long_about().map(|t| once(t.to_string())) {
+                Some(text) => titled.about(text).long_about(None::<&str>),
+                None => titled,
+            };
+            let man = man(titled.mut_args(|a| match a.get_long_help().map(|t| once(t.to_string())) {
+                Some(text) => a.help(text).long_help(None::<&str>),
+                None => a,
+            }));
+            man.render_synopsis_section(&mut text).unwrap();
+            man.render_description_section(&mut text).unwrap();
+            man.render_options_section(&mut text).unwrap();
+            if command.get_subcommands().any(|s| !s.is_hide_set()) {
+                man.render_subcommands_section(&mut text).unwrap();
+            }
+            text.extend(b".SH \"SEE ALSO\"\nThe guide, with examples: https://github.com/goldnode/tensrun\n");
+            pages.push((format!("{name}.1"), text));
+            for sub in command.get_subcommands().filter(|s| !s.is_hide_set() && s.get_name() != "help") {
+                page(sub, &format!("{name}-{}", sub.get_name()), pages);
+            }
+        }
+        let mut command = Cli::command();
+        command.build();
+        let mut pages = Vec::new();
+        page(&command, "tensrun", &mut pages);
+        let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("man");
+        if std::env::var_os("TENSRUN_WRITE_MAN").is_some() {
+            std::fs::create_dir_all(&folder).unwrap();
+            for (name, text) in &pages {
+                std::fs::write(folder.join(name), text).unwrap();
+            }
+        }
+        let mut there: Vec<String> =
+            std::fs::read_dir(&folder).unwrap().map(|f| f.unwrap().file_name().into_string().unwrap()).collect();
+        let mut wanted: Vec<String> = pages.iter().map(|(name, _)| name.clone()).collect();
+        there.sort();
+        wanted.sort();
+        assert_eq!(there, wanted, "man/ holds a page for each command, and no other");
+        for (name, text) in &pages {
+            // A checkout on Windows may have other line ends.
+            let found = std::fs::read_to_string(folder.join(name)).unwrap().replace("\r\n", "\n");
+            assert!(
+                found.as_bytes() == text,
+                "man/{name} is not what the command line says: run TENSRUN_WRITE_MAN=1 cargo test manual_pages, and \
+                 commit man/"
+            );
+        }
     }
 
     /// `embed` and `rerank` take the options that say how a model runs, and none of those of generation.

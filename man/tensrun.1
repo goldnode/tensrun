@@ -1,0 +1,83 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH tensrun 1  tensrun "tensrun manual"
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.SH NAME
+tensrun \- Run AI models on your own machine: chat in the terminal, answer scripts, or serve the OpenAI\-compatible API.
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.SH SYNOPSIS
+\fBtensrun\fR [\fB\-v\fR|\fB\-\-verbose\fR]... [\fB\-q\fR|\fB\-\-quiet\fR] [\fB\-\-color\fR] [\fB\-\-log\-level\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] <\fIsubcommands\fR>
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.SH DESCRIPTION
+Run AI models on your own machine: chat in the terminal, answer scripts, or serve the OpenAI\-compatible API.
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.SH OPTIONS
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+Say more about what tensrun is doing: \-v what it decided (for a command that runs a model: where it runs, the context, every automatic recovery; for `models`: where it looked), \-vv why (the figures behind each decision), \-vvv step by step. Without it, only warnings.
+.TP
+\fB\-q\fR, \fB\-\-quiet\fR
+Show only the results (replies, lists), warnings and errors: no loading progress, model summary, speed line or download progress.
+.TP
+\fB\-\-color\fR \fI<WHEN>\fR [default: auto]
+Colour: auto (on a terminal, unless NO_COLOR is set), always or never. Without colour a reply\*(Aqs reasoning is shown with the model\*(Aqs own markers rather than dimmed.
+.TP
+\fB\-\-log\-level\fR \fI<LEVEL>\fR
+How much to say, by name: off, error, warn (the default), info, debug or trace. Overrides \-v; the TENSRUN_LOG environment variable sets it too.
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help (see a summary with \*(Aq\-h\*(Aq)
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+Print version
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.SH SUBCOMMANDS
+.TP
+tensrun\-start(1)
+New here? Finds a model that suits this computer, downloads it and starts a chat
+.TP
+tensrun\-chat(1)
+Start an interactive chat with a model
+.TP
+tensrun\-inspect(1)
+Show what a model file or directory contains: format, metadata, tensors, and any warnings
+.TP
+tensrun\-models(1)
+List the models on this machine, or change where tensrun looks for them
+.TP
+tensrun\-pull(1)
+Download a model from the Hugging Face Hub
+.TP
+tensrun\-devices(1)
+List the devices (CPU, GPUs) tensrun can use, with their memory
+.TP
+tensrun\-run(1)
+Answer one prompt and leave (for scripts)
+.TP
+tensrun\-serve(1)
+Serve the models on this machine over the OpenAI\-compatible API
+.TP
+tensrun\-embed(1)
+The embeddings of texts, as lines of JSON
+.TP
+tensrun\-rerank(1)
+Score documents against a query with a reranking model
+.TP
+tensrun\-ps(1)
+List the models kept loaded in the background (`\-\-keep`): where each runs, its memory, when it leaves
+.TP
+tensrun\-stop(1)
+Stop models kept loaded in the background
+.TP
+tensrun\-cache(1)
+What learning from your chats keeps (off unless turned on), or remove it
+.TP
+tensrun\-help(1)
+Print this message or the help of the given subcommand(s)
+.SH "SEE ALSO"
+The guide, with examples: https://github.com/goldnode/tensrun

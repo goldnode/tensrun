@@ -1,0 +1,44 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH tensrun-inspect 1  tensrun "tensrun manual"
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.SH NAME
+tensrun\-inspect \- Show what a model file or directory contains: format, metadata, tensors, and any warnings
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.SH SYNOPSIS
+\fBtensrun inspect\fR [\fB\-m\fR|\fB\-\-model\fR] [\fB\-\-all\-tensors\fR] [\fB\-\-lenient\fR] [\fB\-v\fR|\fB\-\-verbose\fR]... [\fB\-q\fR|\fB\-\-quiet\fR] [\fB\-\-color\fR] [\fB\-\-log\-level\fR] [\fB\-h\fR|\fB\-\-help\fR] 
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.SH DESCRIPTION
+Show what a model file or directory contains: format, metadata, tensors, and any warnings
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.SH OPTIONS
+.TP
+\fB\-m\fR, \fB\-\-model\fR \fI<MODEL>\fR
+The model: a .gguf or .safetensors file, a Hugging Face model directory, or a name (as for chat)
+.TP
+\fB\-\-all\-tensors\fR
+List every tensor. By default only the first 20 are listed, with a summary of the rest
+.TP
+\fB\-\-lenient\fR
+Accept files that break rules of their format, where the file can still be read, and warn instead of stopping. By default such a file is refused.
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+Say more about what tensrun is doing: \-v what it decided (for a command that runs a model: where it runs, the context, every automatic recovery; for `models`: where it looked), \-vv why (the figures behind each decision), \-vvv step by step. Without it, only warnings.
+.TP
+\fB\-q\fR, \fB\-\-quiet\fR
+Show only the results (replies, lists), warnings and errors: no loading progress, model summary, speed line or download progress.
+.TP
+\fB\-\-color\fR \fI<WHEN>\fR [default: auto]
+Colour: auto (on a terminal, unless NO_COLOR is set), always or never. Without colour a reply\*(Aqs reasoning is shown with the model\*(Aqs own markers rather than dimmed.
+.TP
+\fB\-\-log\-level\fR \fI<LEVEL>\fR
+How much to say, by name: off, error, warn (the default), info, debug or trace. Overrides \-v; the TENSRUN_LOG environment variable sets it too.
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+Print help (see a summary with \*(Aq\-h\*(Aq)
+.SH "SEE ALSO"
+The guide, with examples: https://github.com/goldnode/tensrun

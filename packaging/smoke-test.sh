@@ -57,14 +57,14 @@ else
 fi
 
 # The package's own list of files, not the disk: some images are set up to leave documentation out when installing.
-for file in usr/bin/tensrun usr/share/doc/tensrun/README.md $licences; do
+for file in usr/bin/tensrun usr/share/man/man1/tensrun.1.gz usr/share/doc/tensrun/README.md $licences; do
     case $listing in
         *"$file"*) ;;
         *) fail "$pkg does not hold $file" ;;
     esac
 done
 
-expected="tensrun $version (goldnode)"
+expected="tensrun $version"
 actual=$(tensrun --version | head -n 1)
 [ "$actual" = "$expected" ] || fail "tensrun --version said '$actual', expected '$expected'"
 

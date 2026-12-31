@@ -800,11 +800,10 @@ pub fn serve(args: &ServeArgs) -> Result<(), String> {
             }
         });
     }
-    // The server's name in every answer's Server header and in /tensrun/v1/info, as `tensrun -V` gives it
-    // (`<name> <version> (goldnode)`), in the header's form.
-    let mut options = Options::default()
-        .with_allow_stop(args.allow_stop)
-        .with_server(format!("tensrun/{} (goldnode)", env!("CARGO_PKG_VERSION")));
+    // The server's name in every answer's Server header and in /tensrun/v1/info, the name and version
+    // `tensrun -V` gives, in the header's form.
+    let mut options =
+        Options::default().with_allow_stop(args.allow_stop).with_server(concat!("tensrun/", env!("CARGO_PKG_VERSION")));
     options.api_key = api_key;
     options.idle_exit = idle_exit;
     // A browser cannot open a Unix socket.

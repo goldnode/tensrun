@@ -72,7 +72,7 @@ those parts out instead, and that is where it slows down.
 
 With an MoE model on an NVIDIA card, tensrun also sets some of the card's memory aside for the experts it's using. A word
 mostly needs the same experts as the words before it, so the card ends up doing most of the work. On a 16 GB card,
-Qwen3-30B-A3B writes 147 tokens a second this way, against 70 without. `--expert-store off` turns that off, and
+Qwen3-30B-A3B writes 149 tokens a second this way, against 70 without. `--expert-store off` turns that off, and
 `--expert-store <GiB>` sets how much memory it gets.
 
 ## Fast mode and exact mode
@@ -95,8 +95,8 @@ Some model files store their weights as NVFP4 or MXFP4. On an RTX 50 series card
 
 | | Fast mode | `--mode fp4` |
 |---|---|---|
-| Llama-3.1-8B (NVFP4) | 2,377 tokens a second | 6,099 |
-| gpt-oss-20b (MXFP4) | 4,842 | 6,256 |
+| Llama-3.1-8B (NVFP4) | 2,384 tokens a second | 6,107 |
+| gpt-oss-20b (MXFP4) | 4,948 | 6,422 |
 
 (Reading a prompt on an RTX 5060 Ti.) It rounds harder than fast mode, so replies drift further from the exact ones. For the
 curious: the KL divergence from exact mode is 0.0015 against 0.0002 on Llama-3.1-8B, and 0.051 against 0.036 on
@@ -116,10 +116,10 @@ a 16 GB card, in tokens a second written after a prompt of each length:
 
 | context | F16 cache | Q8_0 (the default) | Q4_0 |
 |---|---|---|---|
-| 1,000 | 79.6 | 77.7 | 78.2 |
-| 8,000 | 65.7 | 70.0 | 73.5 |
-| 32,000 | 42.1 | 50.7 | 58.3 |
-| 64,000 | 28.7 | 37.1 | 45.1 |
+| 1,000 | 81.2 | 81.2 | 81.7 |
+| 8,000 | 66.9 | 72.8 | 76.4 |
+| 32,000 | 42.5 | 51.9 | 59.6 |
+| 64,000 | 28.6 | 37.5 | 45.6 |
 
 The numbers are shuffled before they're rounded (a Hadamard transform, if you want to look it up), which keeps the loss
 small. After 16,000 tokens it moves the model's next-word probabilities by a KL divergence of 0.0005 with Q8_0 and 0.004 with
@@ -182,10 +182,10 @@ In tokens a second, without and with it, on an RTX 5060 Ti (three replies of eac
 
 | model | mode | answering a question | giving a text back with a few changes |
 |---|---|---|---|
-| Llama-3.1-8B Q4_K_M | fast | 84 / 85 | 83 / 338 |
-| Llama-3.1-8B Q4_K_M | exact | 74 / 74 | 72 / 123 |
-| Qwen3.5-4B BF16 | fast | 46 / 46 | 45 / 255 |
-| Qwen3.5-0.8B Q4_K_M | fast | 472 / 464 | 469 / 998 |
+| Llama-3.1-8B Q4_K_M | fast | 84 / 85 | 83 / 337 |
+| Llama-3.1-8B Q4_K_M | exact | 74 / 73 | 72 / 123 |
+| Qwen3.5-4B BF16 | fast | 46 / 46 | 46 / 257 |
+| Qwen3.5-0.8B Q4_K_M | fast | 491 / 481 | 487 / 1,021 |
 
 `--lookup 0` turns it off, and `--lookup N` sets how many tokens it guesses at a time (48 if you don't say, and never more than
 14 in exact mode). It turns itself off when checking guesses would cost more than it saves. That's exact mode with a model that
@@ -196,15 +196,15 @@ isn't wholly on the card, and MoE models that aren't wholly on the card.
 `--draft <model>` uses a small model from the same family to guess for a bigger one:
 
 <!-- speed:tensrun drafts -->
-(Measured 2026-11-17 on a mid-range RTX 50 series GPU (16 GB) and an 8-core 10th-generation Intel desktop CPU; 300-token essays, greedy; tokens per second.)
+(Measured 2026-12-31 on a mid-range RTX 50 series GPU (16 GB) and an 8-core 10th-generation Intel desktop CPU; 300-token essays, greedy; tokens per second.)
 
 | model | draft | mode | alone | with `--draft` (3 at most) |
 |---|---|---|---|---|
-| llama-3.1-8b-instruct-q4_k_m | llama-3.2-1b-instruct-q4_k_m | fast | 80.5 | 130 |
-| llama-3.1-8b-instruct-q4_k_m | llama-3.2-1b-instruct-q4_k_m | exact | 69.7 | 103 |
-| qwen3.5-4b-bf16 | qwen3.5-0.8b-q4_k_m | exact | 44.1 | 62.3 |
-| qwen3.5-4b-bf16 | qwen3.5-0.8b-q4_k_m | fast | 43.9 | 62.4 |
-| qwen2.5-32b-instruct-q4_k_m | qwen2.5-0.5b-instruct-q4_k_m | fast | 3.7 | 5.7 |
+| llama-3.1-8b-instruct-q4_k_m | llama-3.2-1b-instruct-q4_k_m | fast | 83.9 | 131 |
+| llama-3.1-8b-instruct-q4_k_m | llama-3.2-1b-instruct-q4_k_m | exact | 74.2 | 104 |
+| qwen3.5-4b-bf16 | qwen3.5-0.8b-q4_k_m | exact | 46.2 | 66.4 |
+| qwen3.5-4b-bf16 | qwen3.5-0.8b-q4_k_m | fast | 45.9 | 66 |
+| qwen2.5-32b-instruct-q4_k_m | qwen2.5-0.5b-instruct-q4_k_m | fast | 4.7 | 6.5 |
 <!-- speed:end -->
 
 It works best when the big model is slow and the small one is good at guessing it. `--draft-max` sets how many tokens it
@@ -225,20 +225,21 @@ that can change the reply. Give both runs the same `--gpu-memory` if you want to
 Some Qwen 3.5, 3.6 and Qwen4 files come with a part made for guessing ahead. `--mtp` uses it, and `--mtp N` sets how many
 tokens it guesses. If it comes as a separate file (such as `mtp-Qwen4-35B-A3B-Q8_0.gguf`), give that to `--draft` instead.
 
-On an RTX 5060 Ti, Qwen3.5-4B Q8_0 goes from about 79 tokens a second to between 91 and 140, depending on the reply. It needs
+On an RTX 5060 Ti, Qwen3.5-4B Q8_0 goes from about 82 tokens a second to between 97 and 145, depending on the reply. It needs
 a graphics card, and isn't used when some of an MoE model's experts are in your computer's memory. It isn't worth it on very
 small models.
 
 ### With a Gemma 4 assistant
 
-Google makes small helper models for Gemma 4, such as `google/gemma-4-E2B-it-assistant`. Give one to `--draft`. With
-`--draft-max 1` or `2`, gemma-4-E2B-it goes from about 131 tokens a second to 164 on an RTX 5060 Ti. It's slower in exact
-mode, so don't use it there.
+Google makes small helper models for Gemma 4, called assistants, such as the one for gemma-4-E2B-it. Give one to `--draft` as a GGUF
+file (search Hugging Face for `gemma-4-E2B-it-assistant GGUF`). tensrun can't read Google's original folder for these yet. With
+`--draft-max 1` or `2`, gemma-4-E2B-it goes from about 129 tokens a second to between 149 and 193 on an RTX 5060 Ti, depending on the
+reply. It's slower in exact mode, so don't use it there.
 
 ### With a draft table
 
 A draft table is a list of phrases a model often uses, made ahead of time from its own replies. It's a file of a few tens of
-MB. Llama-3.1-8B writes 1.19 times as fast with one (82.6 to 97.9 tokens a second).
+MB. Llama-3.1-8B writes 1.22 times as fast with one (86.4 to 105.0 tokens a second).
 
 If your model comes with one, tensrun uses it by itself. It can be inside the GGUF file, or beside it as
 `<model name>.tdt`, or as `draft-table.tdt` in a Hugging Face folder. `--draft-table FILE` picks one and `--draft-table off`
@@ -247,8 +248,8 @@ uses none. One table works for every size of the same model. They're for fast mo
 ### With a DSpark draft
 
 Inkling-2-Mini comes with one of these (`dspark-Inkling-2-Mini-*.gguf`). You can give it to `--draft`, but it isn't worth it
-with this model yet: it's a bit slower (64 tokens a second down to between 53 and 58), as checking the guesses costs more than
-it saves. It works in fast mode on a graphics card.
+with this model yet: it's usually slower (about 45 tokens a second, and between 34 and 51 with it), as checking the guesses often
+costs more than it saves. It works in fast mode on a graphics card.
 
 ## Chats kept ready in a server
 

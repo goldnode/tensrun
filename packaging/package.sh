@@ -32,6 +32,10 @@ done
 
 mkdir -p target/package "$out"
 install -m 0755 "$binary" target/package/tensrun
+# The manual pages, compressed as distributions have them (the same bytes every time).
+rm -rf target/package/man
+mkdir -p target/package/man
+for page in man/*.1; do gzip -9 -n -c "$page" > "target/package/man/$(basename "$page").gz"; done
 export ARCH=$arch VERSION=$version
 nfpm package --config packaging/nfpm.yaml --packager deb --target "$out/"
 nfpm package --config packaging/nfpm.yaml --packager rpm --target "$out/"

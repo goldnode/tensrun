@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.4
+
+- **Mixtures of experts that don't quite fit on an NVIDIA card read long prompts much faster**, in the fast mode. Tokens a second before and after, on an
+  RTX 5060 Ti, prompts of 3,500 to 3,900 tokens: with 15 GiB free, Qwen4-35B-A3B 950 and 2,750, Nemotron 3.5 Lightning 1,000 and 1,900,
+  Qwen3-30B-A3B 2,670 and 3,180; Qwen3.5-35B-A3B with 13 GiB 1,880 and 2,760; Gemma 4 26B with 7 GiB 1,680 and 2,500. Qwen4 also writes faster,
+  80 and 86, and Qwen3.5's mixtures by 3 to 4%. The exact mode's results are the same.
+- The guides' speeds are measured again, beside llama.cpp b13842. The one for Gemma 4's assistants said to give `--draft` Google's folder, which tensrun
+  can't read: it has to be a GGUF file.
+- The Linux packages have manual pages: `man tensrun`, and one for each command, such as `man tensrun-chat`.
+- `tensrun --version` prints the name and the version alone, without "(goldnode)" after them.
+
 ## 0.7.3
 
 - **GLM-4.7-Flash, DeepSeek-V2 and Ling 3.0 read long prompts much faster** on an RTX 30 series card or later. On an RTX 5060 Ti, with prompts
