@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.5
+
+- **2-bit (Q2_0) files are much faster**, on NVIDIA cards, on Macs and on the processor, in the fast mode. On an RTX 5060 Ti, a 10.4 GB file of Nemotron
+  Cascade 3 with most of its experts in Q2_0 writes at 177 tokens a second where it was 103, and reads a prompt of 3,579 tokens at 4,810 where it was
+  1,650. With only 7 GB free it writes at 103 where it was 67. On an M6 Mac mini, Ternary-Bonsai-2-9B writes at 17 where it was 9.7.
+- **Nemotron models write a little faster on an NVIDIA card**: Nemotron 3.5 Lightning by 3 to 5%.
+- **Tool calls of models such as Gemma 4 no longer go wrong** when a tool has no parameters, when an argument is a list or an object, or when an optional
+  argument comes after another one.
+- **The server's answer to a refused request always arrives.** With a wrong API key or too large a request, a program could see a broken connection
+  in place of the reason, most often on Windows.
+- The exact mode's results are the same.
+
 ## 0.7.4
 
 - **Mixtures of experts that don't quite fit on an NVIDIA card read long prompts much faster**, in the fast mode. Tokens a second before and after, on an

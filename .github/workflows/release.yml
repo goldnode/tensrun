@@ -8,7 +8,8 @@
 # release's packages only when both check out, so the packages it serves are these, built here.
 #
 # The crate itself goes to crates.io from the maintainers' tools (`cargo install tensrun`), not from here; tensrun is
-# published there alone (the owner, 2026-12-13: a program is best had as the Rust build), not on PyPI or npm. Nothing
+# published there alone (the owner, 2026-12-13, and again on 2026-12-31: with pip as well, people end up with several
+# copies of the program at different versions), not on PyPI or npm. Nothing
 # is released unless every platform's build ran. A tag whose push made no run can be released
 # by hand: Actions, "release", "Run workflow", with the tag; with "publish" off, a run builds and tests every platform
 # and stops there: a rehearsal, on a branch, before tagging.
@@ -222,8 +223,13 @@ jobs:
             exit 1
           fi
           ls files
-          if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" files/* --clobber
+          # A release that has all its files keeps them: people have downloaded them, and a second build's checksums differ.
+          if have=$(gh release view "$TAG" --json assets --jq '.assets[].name' 2> /dev/null); then
+            if ls files | grep -vxFf <(printf '%s\n' "$have"); then
+              gh release upload "$TAG" files/* --clobber
+            else
+              echo "$TAG has every file already: nothing is replaced"
+            fi
           else
             gh release create "$TAG" --verify-tag --title "tensrun $version" --notes-file "$RUNNER_TEMP/notes.md" files/*
           fi
