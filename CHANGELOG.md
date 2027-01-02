@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.6
+
+- **Replies no longer go wrong after an emoji.** With some emoji in some places, `tensrun chat` and the server stopped showing the reply until it had ended, and
+  then showed the rest with a piece of a word written twice ("shorterrter"). The model had written it properly. Every version before this one could
+  do it, with many models. It was easiest to see with Nemotron 3.5 Lightning, which likes to end its thinking with a tick.
+- NVIDIA's own folder of Nemotron Cascade 3 is no longer taken for a model of 4 layers. At 59 GB it is too large for us to have tried it whole; our GGUF
+  files of it were never affected.
+
 ## 0.7.5
 
 - **2-bit (Q2_0) files are much faster**, on NVIDIA cards, on Macs and on the processor, in the fast mode. On an RTX 5060 Ti, a 10.4 GB file of Nemotron

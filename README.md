@@ -44,9 +44,9 @@ irm https://tensrun.org/install.ps1 | iex
 In PowerShell:
 
 ```powershell
-Invoke-WebRequest https://github.com/goldnode/tensrun/releases/download/v0.7.5/tensrun-0.7.5-win32-x64.zip -OutFile tensrun.zip
+Invoke-WebRequest https://github.com/goldnode/tensrun/releases/download/v0.7.6/tensrun-0.7.6-win32-x64.zip -OutFile tensrun.zip
 Expand-Archive tensrun.zip -DestinationPath .
-cd tensrun-0.7.5-win32-x64
+cd tensrun-0.7.6-win32-x64
 .\tensrun.exe devices
 ```
 
@@ -73,18 +73,18 @@ curl -fsSL https://tensrun.org/install.sh | sh
 In Terminal. Apple silicon (M1 and later):
 
 ```bash
-curl -L https://github.com/goldnode/tensrun/releases/download/v0.7.5/tensrun-0.7.5-darwin-arm64.tar.gz | tar xz
+curl -L https://github.com/goldnode/tensrun/releases/download/v0.7.6/tensrun-0.7.6-darwin-arm64.tar.gz | tar xz
 sudo mkdir -p /usr/local/bin
-sudo mv tensrun-0.7.5-darwin-arm64/tensrun /usr/local/bin/
+sudo mv tensrun-0.7.6-darwin-arm64/tensrun /usr/local/bin/
 tensrun devices
 ```
 
 Intel (runs on the processor only):
 
 ```bash
-curl -L https://github.com/goldnode/tensrun/releases/download/v0.7.5/tensrun-0.7.5-darwin-x64.tar.gz | tar xz
+curl -L https://github.com/goldnode/tensrun/releases/download/v0.7.6/tensrun-0.7.6-darwin-x64.tar.gz | tar xz
 sudo mkdir -p /usr/local/bin
-sudo mv tensrun-0.7.5-darwin-x64/tensrun /usr/local/bin/
+sudo mv tensrun-0.7.6-darwin-x64/tensrun /usr/local/bin/
 tensrun devices
 ```
 
@@ -125,8 +125,8 @@ sudo apt install tensrun
 Unpack the archive:
 
 ```bash
-curl -L https://github.com/goldnode/tensrun/releases/download/v0.7.5/tensrun-0.7.5-linux-x64.tar.gz | tar xz
-sudo mv tensrun-0.7.5-linux-x64/tensrun /usr/local/bin/
+curl -L https://github.com/goldnode/tensrun/releases/download/v0.7.6/tensrun-0.7.6-linux-x64.tar.gz | tar xz
+sudo mv tensrun-0.7.6-linux-x64/tensrun /usr/local/bin/
 tensrun devices
 ```
 
@@ -238,7 +238,7 @@ programs. If you're curious about the maths, that's the place to look.
 
 ## Licence
 
-Copyright (c) 2026 Nick Reynolds (goldnode) and contributors.
+Copyright (c) 2026-2027 Nick Reynolds (goldnode) and contributors.
 
 Licensed under either of
 

@@ -5,7 +5,7 @@ Comment: The binary also holds the libraries it is built from, each under its ow
  /usr/share/doc/tensrun/THIRD-PARTY-LICENSES.txt.
 
 Files: *
-Copyright: 2026 Nick Reynolds (goldnode) and contributors
+Copyright: 2026-2027 Nick Reynolds (goldnode) and contributors
 License: MIT or Apache-2.0
 
 License: MIT
